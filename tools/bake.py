@@ -1,19 +1,22 @@
-"""Bake the Shiftwheel textures: python3 tools/bake.py ART_DIR OUT_DIR [png]
+"""Bake the Shiftwheel textures: python3 tools/bake.py ART_DIR OUT_DIR
 
 ART_DIR holds square pictures named human, bear, cat, moonkin and travel (.jpg).
 Every texture is a full disc, so the game only has to rotate it around its center.
+There is one set for each side of the screen, so the active picture is always upright.
 """
 import sys
+from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageFilter
 
 art_dir, out_dir = sys.argv[1:3]
-ext = "png" if "png" in sys.argv[3:] else "tga"
 SIZE, SS = 512, 2
 N = SIZE * SS
 R = N / 2 - 4
 HUB = R * 0.17
 FORMS = ["human", "bear", "cat", "moonkin", "travel"]
+# Direction of the active portion, in degrees, for each side of the screen.
+SIDES = {"left": 0, "right": 180, "top": -90, "bottom": 90}
 # Point of each picture to center in its portion, and picture size in disc radii.
 FOCUS = {
     "human": (0.60, 0.40, 1.50), "bear": (0.60, 0.42, 1.45), "cat": (0.63, 0.45, 1.45),
@@ -23,7 +26,10 @@ GOLD = np.array([201, 170, 113]) / 255
 
 y, x = np.mgrid[:N, :N] + 0.5 - N / 2
 r = np.hypot(x, y)
-smooth = lambda v: np.clip(v + 0.5, 0, 1)
+
+
+def smooth(v):
+    return np.clip(v + 0.5, 0, 1)
 
 
 def save(name, rgb, alpha):
@@ -33,7 +39,7 @@ def save(name, rgb, alpha):
     ch = [np.asarray(Image.fromarray(im[..., i].astype("float32")).resize((SIZE, SIZE), Image.LANCZOS)) for i in range(4)]
     a = np.clip(ch[3], 0, 1)
     out = np.dstack([np.clip(c / np.maximum(a, 1e-3), 0, 1) for c in ch[:3]] + [a])
-    Image.fromarray((out * 255).round().astype("uint8"), "RGBA").save(f"{out_dir}/{name}.{ext}")
+    Image.fromarray((out * 255).round().astype("uint8"), "RGBA").save(f"{out_dir}/{name}.tga")
 
 
 def sector(center):
@@ -44,24 +50,46 @@ def sector(center):
 
 
 def place(form, base, turn, blur):
-    """Picture upright (mirrored on the right side), then turned with the disc."""
+    """Picture upright in the active portion, then turned with the disc."""
     u, v, zoom = FOCUS[form]
     im = Image.open(f"{art_dir}/{form}.jpg").convert("RGB")
     side = int(R * zoom)
     im = im.resize((side, side), Image.LANCZOS)
     if blur:
         im = im.filter(ImageFilter.GaussianBlur(R * 0.012))
+    if base == 180:
+        im, u = im.transpose(Image.FLIP_LEFT_RIGHT), 1 - u
+    cx = N / 2 + R * 0.66 * np.cos(np.radians(base))
+    cy = N / 2 - R * 0.66 * np.sin(np.radians(base))
     canvas = Image.new("RGB", (N, N))
-    canvas.paste(im, (int(N / 2 + R * 0.66 - u * side), int(N / 2 - v * side)))
-    if base:
-        canvas = canvas.transpose(Image.FLIP_LEFT_RIGHT)
+    canvas.paste(im, (int(cx - u * side), int(cy - v * side)))
     return np.asarray(canvas.rotate(turn, Image.BICUBIC)) / 255.0
 
 
-for side, base in (("left", 0), ("right", 180)):
+def noise(rng, n, across, along):
+    """Smooth noise in 0..1 with the given grain on each axis."""
+    g = rng.random((max(2, int(n / across)), max(2, int(n / along)))).astype("float32")
+    return np.asarray(Image.fromarray(g).resize((n, n), Image.BICUBIC))
+
+
+def torn_mask():
+    """Alpha of the floating half-disc, facing right: a torn, dry-brush cut that melts away."""
+    rng, n = np.random.default_rng(11), SIZE
+    d = (np.arange(n) + 0.5 - n / 2)[None, :] / (n / 2)
+    cut = -0.17 + (noise(rng, n, 90, n) - 0.5) * 0.34 + (noise(rng, n, 26, n) - 0.5) * 0.18
+    fibers = (noise(rng, n, 5, 80) - 0.5) * 0.30 + (noise(rng, n, 13, 150) - 0.5) * 0.26
+    grain = (noise(rng, n, 4, 4) - 0.5) * 0.14
+    body = np.clip((d - cut + fibers + grain) / 0.10, 0, 1)
+    flecks = noise(rng, n, 7, 12) - 0.80 - np.clip(cut - d, 0, 1) * 0.42
+    a = np.maximum(body, np.clip(flecks * 14, 0, 1) * 0.9)
+    return a * np.clip((d + 0.72) / 0.35, 0, 1)
+
+
+def bake(side):
+    base = SIDES[side]
     rgb = np.zeros((N, N, 3)) + np.array([13, 18, 24]) / 255
     for i, form in enumerate(FORMS):
-        turn = -72 * i if base == 0 else 72 * i
+        turn = 72 * i if side == "right" else -72 * i
         d = sector(base + turn)
         m = smooth(d - 3)[..., None]
         pic = place(form, base, turn, True)
@@ -75,9 +103,15 @@ for side, base in (("left", 0), ("right", 180)):
     d = sector(base)
     line = smooth(5 - np.abs(d - 4)) + np.exp(-np.maximum(d, 0) / 13) * (d > 0) * 0.55
     save(f"frame_{side}", np.ones((N, N, 3)), line)
+    a = Image.fromarray((torn_mask() * 255).round().astype("uint8")).rotate(base, Image.BICUBIC)
+    white = Image.new("L", a.size, 255)
+    Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/torn_{side}.tga")
 
-if ext == "tga":
-    c = np.hypot(*(np.mgrid[:N, :N] + 0.5 - N / 2))
-    save("dot", np.ones((N, N, 3)), smooth(N / 2 - 8 - c))
-    Image.open(f"{out_dir}/dot.tga").resize((64, 64), Image.LANCZOS).save(f"{out_dir}/dot.tga")
+
+if __name__ == "__main__":
+    with Pool(4) as pool:
+        pool.map(bake, SIDES)
+    dot = Image.fromarray((smooth(N / 2 - 8 - r) * 255).astype("uint8")).resize((64, 64), Image.LANCZOS)
+    white = Image.new("L", (64, 64), 255)
+    Image.merge("RGBA", (white, white, white, dot)).save(f"{out_dir}/dot.tga")
     Image.open(f"{art_dir}/moonkin.jpg").convert("RGBA").resize((64, 64), Image.LANCZOS).save(f"{out_dir}/icon.tga")

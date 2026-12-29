@@ -1,12 +1,16 @@
 ## Interface: 120107
 ## Title: Shiftwheel
-## Notes: Shows your current druid form at a glance, with every resource always visible.
+## Notes: A half-wheel rolls to your current druid form, with every resource always visible.
 ## Author: Nat
-## Version: 0.2.0
+## Version: 0.3.0
 ## IconTexture: Interface\AddOns\Shiftwheel\Media\icon
 ## SavedVariables: ShiftwheelDB
 ## AddonCompartmentFunc: Shiftwheel_OnAddonCompartmentClick
 
 Locale.lua
-Shiftwheel.lua
+Core.lua
+Wheel.lua
+Bars.lua
+Movers.lua
 Options.lua
+Events.lua

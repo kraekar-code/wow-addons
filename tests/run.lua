@@ -4,10 +4,10 @@
 local METHODS = dofile("tests/widget_methods.lua")
 local function check(ok, msg) if not ok then error(msg, 2) end end
 
-local function Load(class, locale, db)
+local function Load(class, db)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
-	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {} }
+	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, edit = {} }
 	local secrets = setmetatable({}, { __mode = "k" })
 	local function Secret(v)
 		if not W.secret then return v end
@@ -29,12 +29,19 @@ local function Load(class, locale, db)
 		function impl.SetAlpha(s, v) s.alpha = v end
 		function impl.SetScale(s, v) s.scale = v end
 		function impl.GetScale(s) return s.scale end
-		function impl.SetText(s, v) s.text = v end
-		function impl.SetFormattedText(s, f, v) s.text = f:format(W.reveal(v)) end
+		function impl.SetText(s, v) s.text = W.reveal(v) end
+		function impl.SetFormattedText(s, f, a, b) s.text = f:format(W.reveal(a), W.reveal(b)) end
 		function impl.SetValue(s, v) check(v ~= nil, "nil value"); s.value = W.reveal(v) end
 		function impl.SetMinMaxValues(s, a, b) s.min, s.max = W.reveal(a), W.reveal(b) end
 		function impl.SetTexture(s, v) s.texture = v end
 		function impl.SetRotation(s, v) s.rotation = v end
+		function impl.SetSize(s, w, h) s.width, s.height = w, h end
+		function impl.SetWidth(s, v) s.width = v end
+		function impl.GetWidth(s) return s.width end
+		function impl.GetHeight(s) return s.height end
+		function impl.AddMaskTexture(s, m) check(not s.mask, "mask added twice"); s.mask = m end
+		function impl.RemoveMaskTexture(s, m) check(s.mask == m, "mask not there"); s.mask = nil end
+		function impl.Hide(s) s.shown = false end
 		function impl.SetHeight(s, v) s.height = v end
 		function impl.SetPoint(s, ...) s.point = { ... } end
 		function impl.GetCenter(s) if s.center then return unpack(s.center) end return 800, 450 end
@@ -51,9 +58,12 @@ local function Load(class, locale, db)
 	end
 
 	env.UIParent = Widget("UIParent")
+	env.UIParent.width, env.UIParent.height = 1600, 900
 	env.CreateFrame = function(kind, name) local f = Widget(kind); if name then env[name] = f end; return f end
 	env.UnitClass = function() return class, class end
-	env.GetLocale = function() return locale end
+	env.AbbreviateNumbers = function(v) return Secret(tostring(W.reveal(v))) end
+	env.EventRegistry = { RegisterCallback = function(_, e, f) W.edit[e] = f end }
+	env.CreateSettingsListSectionHeaderInitializer = function(text) return text end
 	env.Enum = { PowerType = { Mana = 0, Rage = 1, Energy = 3, ComboPoints = 4, LunarPower = 8 },
 		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 } }
 	env.CurveConstants = { ScaleTo100 = {} }
@@ -78,21 +88,27 @@ local function Load(class, locale, db)
 	env.SlashCmdList = {}
 	local S = {}
 	env.Settings = S
-	function S.RegisterVerticalLayoutCategory() return { GetID = function() return 7 end } end
-	function S.RegisterAddOnSetting(_, _, key, tbl, kind, _, default)
+	function S.RegisterVerticalLayoutCategory() return { GetID = function() return 7 end }, { AddInitializer = function() end } end
+	function S.RegisterAddOnSetting(_, _, key, tbl, kind, name, default)
+		check(type(name) == "string", "no name for " .. key)
 		check(type(tbl[key]) == kind and type(default) == kind, "setting type")
 		local s = {}
 		function s:SetValueChangedCallback(f) self.cb = f end
 		function s:SetValue(v) if tbl[key] ~= v then tbl[key] = v; self.cb(self, v) end end
 		return s
 	end
+	function S.CreateControlTextContainer()
+		local t = {}
+		return { Add = function(_, v, label) check(v and label, "option without a label"); t[#t + 1] = v end, GetData = function() return t end }
+	end
+	function S.CreateDropdown(_, setting, options) check(#options() > 1, "options") end
 	S.CreateCheckbox, S.CreateSlider, S.RegisterAddOnCategory = function() end, function() end, function() end
 	function S.CreateSliderOptions() return { SetLabelFormatter = function() end } end
 	function S.OpenToCategory(id) W.opened = id end
 
 	env.ShiftwheelDB = db
 	local ns = {}
-	for _, file in ipairs({ "Locale", "Shiftwheel", "Options" }) do
+	for _, file in ipairs({ "Locale", "Core", "Wheel", "Bars", "Movers", "Options", "Events" }) do
 		local chunk = assert(loadfile("Shiftwheel/" .. file .. ".lua"))
 		setfenv(chunk, env)
 		chunk("Shiftwheel", ns)
@@ -113,18 +129,18 @@ local function Up(f, name)
 		if n == name then return v end
 	end
 end
-local function Start(...)
-	local W = Load(...)
+local function Start(db)
+	local W = Load("DRUID", db)
 	W.fire("ADDON_LOADED", "Shiftwheel")
 	W.fire("PLAYER_ENTERING_WORLD")
-	local h = Up(W.ns.frame.scripts.OnEvent, "handlers")
-	local update = Up(h.PLAYER_ENTERING_WORLD, "UpdateForm")
-	W.name = Up(update, "formName")
-	W.rows = Up(h.UNIT_POWER_FREQUENT, "rowByToken")
-	local spin = Up(update, "SpinTo")
-	W.wheel = Up(spin, "wheel")
-	W.draw = Up(Up(spin, "Spin"), "DrawWheel")
-	W.sharp, W.blurred = Up(W.draw, "sharp"), Up(W.draw, "blurred")
+	local ns = W.ns
+	W.db, W.cmd, W.set = W.env.ShiftwheelDB, W.env.SlashCmdList.SHIFTWHEEL, ns.Set
+	W.title, W.wheel, W.bars = Up(ns.SetBarsForm, "title"), ns.wheel, ns.bars
+	local draw = Up(ns.ApplyWheel, "DrawWheel")
+	W.sharp, W.blurred = Up(draw, "sharp"), Up(draw, "blurred")
+	W.rows = {}
+	for _, row in ipairs(ns.ROWS) do W.rows[row.key] = row end
+	W.movers = Up(ns.SetMoving, "movers")
 	return W
 end
 local function Shift(W, id)
@@ -135,90 +151,139 @@ local function Shift(W, id)
 		if f then f(W.wheel, 0.016) end
 	end
 end
+local function Drop(W, mover, frame, x, y)
+	mover.scripts.OnDragStart(mover)
+	local scale = frame:GetScale()
+	frame.center = { (800 + x) / scale, (450 + y) / scale }
+	mover.scripts.OnDragStop(mover)
+end
+local function At(frame, anchor, x, y)
+	local p = frame.point
+	check(p[3] == anchor and math.abs(p[4] - x) < 0.01 and math.abs(p[5] - y) < 0.01,
+		("at %s %s %s"):format(tostring(p[3]), tostring(p[4]), tostring(p[5])))
+end
 
 local tests = {}
 local function test(name, f) tests[#tests + 1] = { name, f } end
 
 test("every form shows its name, is the only sharp one and lights its bar", function()
-	local W = Start("DRUID", "frFR")
-	local cases = { { 5, "Bear", 2, "RAGE" }, { 1, "Cat", 3, "ENERGY" }, { 31, "Moonkin", 4, "LUNAR_POWER" },
-		{ 1, "Cat", 3, "ENERGY" }, { 35, "Moonkin", 4, "LUNAR_POWER" }, { nil, "Human", 1, "MANA" },
+	local W = Start()
+	local cases = { { 5, "Bear", 2, "RAGE" }, { 1, "Cat", 3, "ENERGY" }, { 31, "Moonkin", 4, "ASTRAL" },
+		{ 1, "Cat", 3, "ENERGY" }, { 35, "Moonkin", 4, "ASTRAL" }, { nil, "Human", 1, "MANA" },
 		{ 3, "Travel", 5, "MANA" }, { 4, "Travel", 5, "MANA" }, { 27, "Travel", 5, "MANA" }, { 36, "Human", 1, "MANA" } }
 	for i = 1, 10 do
 		local c = cases[i]
 		Shift(W, c[1])
-		check(W.name.text == c[2], "name " .. tostring(W.name.text))
-		local angle = (c[3] - 1) * 2 * math.pi / 5
-		check(math.abs(W.blurred.rotation - angle) < 0.001, "wheel angle for " .. c[2])
-		for i, portion in ipairs(W.sharp) do
-			check(portion.shown == (i == c[3]), "sharp portion " .. i .. " in " .. c[2])
+		check(W.title.text == c[2], "name " .. tostring(W.title.text))
+		check(math.abs(W.blurred.rotation - (c[3] - 1) * 2 * math.pi / 5) < 0.001, "wheel angle for " .. c[2])
+		for j, portion in ipairs(W.sharp) do
+			check(portion.shown == (j == c[3]), "sharp portion " .. j .. " in " .. c[2])
 		end
-		check(W.sharp[c[3]].alpha > 0.999, "not fully sharp")
 		check(W.wheel.scripts.OnUpdate == nil, "animation still running")
-		for token, row in pairs(W.rows) do
-			if row.bar then check((row.bar.height == 18) == (token == c[4]), token .. " highlight in " .. c[2]) end
+		for key, row in pairs(W.rows) do
+			if row.bar then check((row.bar.height == 18) == (key == c[4]), key .. " highlight in " .. c[2]) end
 		end
 	end
 end)
-test("name and color change before the wheel turns", function()
-	local W = Start("DRUID", "enUS")
+test("name changes before the wheel turns", function()
+	local W = Start()
 	W.form = 31; W.fire("UPDATE_SHAPESHIFT_FORM")
-	check(W.name.text == "Moonkin", "late name")
+	check(W.title.text == "Moonkin", "late name")
 end)
-test("secret values reach the bars without being read", function()
-	local W = Start("DRUID", "enUS")
+test("secret values reach the bars", function()
+	local W = Start()
 	check(W.rows.RAGE.bar.value == 35 and W.rows.RAGE.value.text == "35", "rage")
 	check(W.rows.HEALTH.value.text == "84%" and W.rows.MANA.value.text == "70%", "percent")
 	W.power[3] = 12; W.fire("UNIT_POWER_FREQUENT", "player", "ENERGY")
 	check(W.rows.ENERGY.bar.value == 12, "energy event")
 	W.power[1] = 20; W.ticks[1]()
 	check(W.rows.RAGE.bar.value == 20, "resync")
-	check(W.rows.COMBO_POINTS.dots[3].value == 3 and W.rows.COMBO_POINTS.dots[3].max == 3, "combo")
-end)
-test("works with plain values", function()
-	local W = Start("DRUID", "enUS"); W.secret = false; Shift(W, 1)
-	check(W.rows.ENERGY.bar.value == 90, "energy")
+	local dot = W.rows.COMBO.dots[3]
+	check(dot.value == 3 and dot.max == 3, "combo")
 end)
 test("astral power is hidden outside Balance", function()
-	local W = Start("DRUID", "enUS")
-	check(W.rows.LUNAR_POWER.frame.shown, "should show")
+	local W = Start()
+	check(W.rows.ASTRAL.frame.shown, "should show")
 	W.spec = "feral"; W.fire("PLAYER_SPECIALIZATION_CHANGED")
-	check(not W.rows.LUNAR_POWER.frame.shown, "should hide")
+	check(not W.rows.ASTRAL.frame.shown, "should hide")
 end)
-test("the wheel can sit on the right, mirrored", function()
-	local W = Start("DRUID", "enUS")
-	local cmd = W.env.SlashCmdList.SHIFTWHEEL
-	Shift(W, 5)
-	check(W.wheel.point[1] == "LEFT" and W.sharp[2].texture:find("bear_left$"), "left")
-	cmd("right")
-	check(W.env.ShiftwheelDB.right and W.wheel.point[1] == "RIGHT", "right")
-	check(W.sharp[2].texture:find("bear_right$") and W.blurred.rotation < 0, "mirrored art")
-	cmd("left"); check(W.wheel.point[1] == "LEFT" and W.blurred.rotation > 0, "back to left")
+test("the wheel docks to every edge or floats torn", function()
+	local W = Start()
+	At(W.wheel, "LEFT", 0, 0)
+	for _, c in ipairs({ { "right", "RIGHT", 0, 0 }, { "top", "TOP", -300, 0 }, { "bottom", "BOTTOM", -300, 0 }, { "left", "LEFT", 0, 0 } }) do
+		W.cmd(c[1])
+		At(W.wheel, c[2], c[3], c[4])
+		check(W.sharp[2].texture:find("bear_" .. c[1] .. "$") and not W.blurred.mask, "art for " .. c[1])
+	end
+	W.cmd("float")
+	At(W.wheel, "CENTER", -300, 0)
+	check(W.blurred.mask and W.sharp[5].mask, "torn")
+	W.set("facing", "bottom")
+	check(W.blurred.mask.texture:find("torn_bottom$") and W.blurred.texture:find("disc_bottom$"), "facing")
+end)
+test("Edit Mode moves the wheel and the bars separately", function()
+	local W = Start({ wheelScale = 2 })
+	local wheelMover, barsMover = W.movers[1], W.movers[2]
+	check(not wheelMover.shown and not barsMover.shown, "hidden in play")
+	W.edit["EditMode.Enter"]()
+	check(wheelMover.shown and barsMover.shown, "shown in Edit Mode")
+	Drop(W, barsMover, W.bars, 200, 100)
+	At(W.bars, "CENTER", 200, 100); At(W.wheel, "LEFT", 0, 0)
+	Drop(W, wheelMover, W.wheel, 300, 50)
+	check(W.db.dock == "float" and W.db.facing == "left", "floats where dropped")
+	At(W.wheel, "CENTER", 150, 25); At(W.bars, "CENTER", 200, 100)
+	Drop(W, wheelMover, W.wheel, 780, 60)
+	check(W.db.dock == "right", "docks near the edge"); At(W.wheel, "RIGHT", 0, 30)
+	Drop(W, wheelMover, W.wheel, 100, -440)
+	check(W.db.dock == "bottom", "bottom"); At(W.wheel, "BOTTOM", 50, 0)
+	barsMover.scripts.OnMouseWheel(barsMover, 1)
+	check(math.abs(W.db.barsScale - 1.05) < 1e-9 and W.db.wheelScale == 2, "scroll resizes one element")
+	W.edit["EditMode.Exit"]()
+	check(not wheelMover.shown and not barsMover.shown, "hidden again")
+end)
+test("every way to show amounts", function()
+	local W = Start()
+	local expected = { number = { "840", "90" }, percent = { "84%", "9%" }, both = { "840  84%", "90  9%" }, auto = { "84%", "90" } }
+	for style, text in pairs(expected) do
+		W.set("values", style)
+		check(W.rows.HEALTH.value.text == text[1] and W.rows.ENERGY.value.text == text[2], style)
+	end
+	W.set("values", "none")
+	check(not W.rows.HEALTH.value.shown, "hidden")
+end)
+test("bar size, spacing, names and shown bars", function()
+	local W = Start()
+	check(W.bars.height == 28 + 6 * 22 and W.bars.width == 56 + 130 + 48, "default size")
+	W.set("spacing", 10); W.set("barWidth", 200); W.set("barHeight", 5)
+	check(W.bars.height == 28 + 6 * 20 and W.rows.MANA.bar.width == 200, "size")
+	W.set("namesShown", false); W.set("formShown", false); W.set("RAGE", false); W.set("COMBO", false)
+	check(W.bars.height == 4 * 20 and W.bars.width == 200 + 48, "compact")
+	check(not W.rows.RAGE.frame.shown and W.rows.ENERGY.frame.shown, "chosen bars")
+	W.set("barsShown", false)
+	check(not W.bars.shown and W.wheel.shown, "bars hidden alone")
+end)
+test("commands, reset and combat", function()
+	local W = Start()
+	W.cmd("move"); check(W.movers[1].shown, "move")
+	W.cmd("lock"); check(not W.movers[1].shown, "lock")
+	W.set("barsScale", 1.5); W.db.barsX = 77; W.cmd("float"); W.cmd("reset")
+	check(W.db.barsScale == 1 and W.db.barsX == 0 and W.db.dock == "left", "reset")
+	At(W.bars, "CENTER", 0, -200)
+	W.cmd(""); check(W.opened == 7, "options")
+	W.opened, W.combat = nil, true; W.cmd("options"); check(not W.opened, "options in combat")
+	W.cmd("nonsense"); check(W.prints[#W.prints]:find("Commands"), "help")
 end)
 test("every texture exists", function()
-	for _, side in ipairs({ "left", "right" }) do
-		for _, n in ipairs({ "disc", "frame", "human", "bear", "cat", "moonkin", "travel" }) do
+	for _, side in ipairs({ "left", "right", "top", "bottom" }) do
+		for _, n in ipairs({ "disc", "frame", "torn", "human", "bear", "cat", "moonkin", "travel" }) do
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
 	assert(io.open("Shiftwheel/Media/dot.tga")):close()
 end)
-test("drag, lock, scale and reset", function()
-	local W = Start("DRUID", "enUS", { scale = 2 })
-	local f, db, cmd = W.ns.frame, W.env.ShiftwheelDB, W.env.SlashCmdList.SHIFTWHEEL
-	check(f.mouse, "unlocked at first")
-	f.center = { 500, 300 }; f.scripts.OnDragStop(f)
-	check(db.x == 200 and db.y == 150 and f.point[4] == 100 and f.point[5] == 75, "saved position")
-	cmd("lock"); check(db.locked and not f.mouse, "lock")
-	cmd("scale 1.5"); check(f.scale == 1.5, "scale")
-	cmd("scale 9"); check(f.scale == 1.5, "bad scale")
-	cmd("reset"); check(f.scale == 1 and db.x == 0 and db.y == -180, "reset")
-	cmd(""); check(W.opened == 7, "options")
-	W.opened, W.combat = nil, true; cmd("options"); check(not W.opened, "options in combat")
-end)
 test("other classes load nothing", function()
-	local W = Load("MAGE", "enUS")
-	check(next(W.events) == nil and not W.env.ShiftwheelFrame, "loaded")
+	local W = Load("MAGE")
+	check(next(W.events) == nil and next(W.edit) == nil and not W.env.ShiftwheelWheel, "loaded")
 	W.env.Shiftwheel_OnAddonCompartmentClick()
 end)
 

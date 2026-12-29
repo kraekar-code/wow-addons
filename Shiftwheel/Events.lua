@@ -1,0 +1,61 @@
+local addonName, ns = ...
+if not ns.active then return end
+
+local frame = CreateFrame("Frame")
+local handlers = {}
+ns.events = frame
+
+function handlers.ADDON_LOADED(name)
+	if name ~= addonName then return end
+	frame:UnregisterEvent("ADDON_LOADED")
+	ShiftwheelDB = ShiftwheelDB or {}
+	for key, value in pairs(ns.defaults) do
+		if ShiftwheelDB[key] == nil then ShiftwheelDB[key] = value end
+	end
+	ns.CreateOptions()
+end
+
+local ticker
+function handlers.PLAYER_ENTERING_WORLD()
+	ns.form = nil
+	ns.ApplyWheel()
+	ns.ApplyBars()
+	ns.UpdateForm(true)
+	-- The server sends few updates for resources of inactive forms, so resync
+	-- everything twice a second.
+	ticker = ticker or C_Timer.NewTicker(0.5, function()
+		ns.UpdateForm()
+		ns.UpdateBars()
+	end)
+end
+
+function handlers.UPDATE_SHAPESHIFT_FORM()
+	ns.UpdateForm()
+	ns.UpdateBars()
+end
+handlers.UPDATE_SHAPESHIFT_FORMS = handlers.UPDATE_SHAPESHIFT_FORM
+handlers.UNIT_DISPLAYPOWER = handlers.UPDATE_SHAPESHIFT_FORM
+
+function handlers.PLAYER_SPECIALIZATION_CHANGED()
+	ns.ApplyBars()
+	ns.UpdateForm()
+end
+function handlers.UNIT_MAXPOWER(_, token)
+	if token == "LUNAR_POWER" then ns.ApplyBars() else ns.UpdatePower(token) end
+end
+function handlers.UNIT_POWER_FREQUENT(_, token)
+	ns.UpdatePower(token)
+end
+function handlers.UNIT_HEALTH()
+	ns.UpdatePower("HEALTH")
+end
+handlers.UNIT_MAXHEALTH = handlers.UNIT_HEALTH
+
+for event in pairs(handlers) do
+	if event:find("^UNIT_") or event == "PLAYER_SPECIALIZATION_CHANGED" then
+		frame:RegisterUnitEvent(event, "player")
+	else
+		frame:RegisterEvent(event)
+	end
+end
+frame:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
