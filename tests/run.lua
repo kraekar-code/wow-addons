@@ -30,7 +30,7 @@ local function Load(class, db)
 		function impl.SetStatusBarTexture(s, v) s.texture = v end
 		function impl.SetFrameLevel(s, v) s.level = v end
 		function impl.GetFrameLevel(s) return s.level or 1 end
-		function impl.SetShown(s, v) s.shown = v end
+		function impl.SetShown(s, v) local was = s.shown; s.shown = v; if was and not v and s.scripts.OnHide then s.scripts.OnHide(s) end end
 		function impl.SetAlpha(s, v) s.alpha = v end
 		function impl.SetScale(s, v) s.scale = v end
 		function impl.GetScale(s) return s.scale end
@@ -46,7 +46,7 @@ local function Load(class, db)
 		function impl.GetHeight(s) return s.height end
 		function impl.AddMaskTexture(s, m) check(not s.mask, "mask added twice"); s.mask = m end
 		function impl.RemoveMaskTexture(s, m) check(s.mask == m, "mask not there"); s.mask = nil end
-		function impl.Hide(s) s.shown = false end
+		function impl.Hide(s) s:SetShown(false) end
 		function impl.SetHeight(s, v) s.height = v end
 		function impl.SetPoint(s, ...) s.point = { ... }; s.points[#s.points + 1] = s.point end
 		function impl.SetAllPoints(s, to) s.all = to or s.parent end
@@ -337,6 +337,30 @@ test("the options window changes settings in combat and follows the specializati
 	Click("Barkskin"); check(not W.fx.bark.shown, "off"); Click("Defensive effects"); check(W.fx.bark.shown, "on")
 	Click("Reset everything"); check(W.db.dock == "right", "asks first"); Click("Click again to reset"); check(W.db.dock == "left", "reset")
 	check(#Find(window, "Reset everything") == 1, "label back")
+end)
+test("the tabs edit any specialization, and closing goes back to the current one", function()
+	local W = Start()
+	W.cmd("options")
+	local window = W.env.ShiftwheelOptions
+	local function Click(text) local b = Find(window, text)[1]; check(b, "no " .. text); b.scripts.OnClick(b, "LeftButton") end
+	W.spec = "feral"; W.set("barWidth", 150)
+	check(not W.rows.ASTRAL.frame.shown and #Find(window, "This is your current specialization.") == 1, "own spec")
+	Click("Balance")
+	check(W.db.barWidth == 180 and W.bars.width == 182 and W.rows.ASTRAL.frame.shown, "balance shows")
+	check(#Find(window, "Shown for editing. Close this window to go back to Feral.") == 1 and #Find(window, "Bars (Balance)") == 1, "says so")
+	Click("Neon"); W.set("barWidth", 250); W.ticks[1]()
+	Click("Guardian"); check(W.db.barWidth == 180 and W.db.barStyle == "gloss" and not W.rows.ASTRAL.frame.shown, "guardian untouched")
+	Click("Close"); check(W.db.barWidth == 150 and W.bars.width == 152 and not W.ns.editing, "back to feral")
+	W.specIndex, W.spec = 1, "balance"; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+	check(W.db.barWidth == 250 and W.db.barStyle == "neon", "balance has what was set from feral")
+	-- A reload while editing another specialization.
+	W.cmd("options"); Click("Restoration"); W.set("barWidth", 90)
+	local db = W.db
+	W = Start(db); check(db.barWidth == 150, "feral after a reload")
+	W.specIndex = 4; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player"); check(db.barWidth == 90, "restoration kept")
+	W.cmd("options"); window = W.env.ShiftwheelOptions; Click("Feral"); Click("Separate bars for each specialization")
+	check(not W.ns.editing and #Find(window, "The same bars are used in every specialization.") == 1, "shared")
+	Click("Close")
 end)
 test("bar highlight changes before the wheel turns", function()
 	local W = Start()

@@ -47,6 +47,7 @@ handlers.UPDATE_SHAPESHIFT_FORMS = handlers.UPDATE_SHAPESHIFT_FORM
 handlers.UNIT_DISPLAYPOWER = handlers.UPDATE_SHAPESHIFT_FORM
 
 function handlers.PLAYER_SPECIALIZATION_CHANGED()
+	ns.editing = nil
 	ns.LoadSpec()
 	ns.ApplyBars()
 	ns.UpdateForm()

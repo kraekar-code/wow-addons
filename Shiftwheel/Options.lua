@@ -31,11 +31,13 @@ local function CopyBars()
 	return copy
 end
 
--- Swaps in the bar settings of the current specialization. The first time, and
+-- Swaps in the bar settings of the current specialization, or of the one picked
+-- in the options window (ns.editing). The first time, and
 -- when the option is turned back on, every one starts from the settings in use.
 function ns.LoadSpec()
 	local db = ShiftwheelDB
-	local spec = C_SpecializationInfo.GetSpecialization()
+	if not db.perSpec then ns.editing = nil end
+	local spec = ns.editing or C_SpecializationInfo.GetSpecialization()
 	if not db.perSpec then
 		db.specs = nil
 	elseif not db.specs then
@@ -61,6 +63,14 @@ end
 function ns.Set(key, value)
 	if ShiftwheelDB[key] == value then return end
 	ShiftwheelDB[key] = value
+	ApplyAll()
+end
+
+-- Shows and edits the bars of a specialization, or of the current one without a value.
+function ns.EditSpec(spec)
+	if spec == C_SpecializationInfo.GetSpecialization() then spec = nil end
+	if spec == ns.editing then return end
+	ns.editing = spec
 	ApplyAll()
 end
 

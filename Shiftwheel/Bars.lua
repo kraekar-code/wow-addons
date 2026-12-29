@@ -183,6 +183,8 @@ function ns.ApplyBars()
 			-- Specs without astral power have a maximum of 0.
 			local max = UnitPowerMax("player", row.power)
 			row.hidden = not ns.IsSecret(max) and max == 0
+			-- While another specialization is being edited, show what it has.
+			if ns.editing then row.hidden = ns.editing ~= 1 end
 		end
 		if not row.hidden then shown = shown + 1 end
 	end

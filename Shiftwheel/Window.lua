@@ -5,7 +5,7 @@ if not ns.active then return end
 -- belongs to the add-on and holds no protected frame, so it opens at any time.
 -- It is built the first time it opens.
 local L, BARS = ns.L, ns.BARS
-local WIDTH, HEIGHT, PAD, COLUMN = 700, 588, 20, 320
+local WIDTH, HEIGHT, PAD, COLUMN = 700, 640, 20, 320
 local GOLD = { 0.79, 0.73, 0.55 }
 local window
 local refreshers = {}
@@ -196,6 +196,32 @@ local function Buttons(column, list, perRow)
 	return list
 end
 
+-- Tabs that choose the specialization to edit, and a line that says what shows.
+local function Specs(column)
+	local row = Row(column, 48)
+	local width = (COLUMN - (#L.SPECS - 1) * 4) / #L.SPECS
+	local note = Text(row, "", "GameFontHighlightSmall")
+	note:SetPoint("TOPLEFT", 0, -28)
+	for i, name in ipairs(L.SPECS) do
+		local b = Button(row, name, width, 22, function() ns.EditSpec(i) end)
+		b:SetPoint("TOPLEFT", (i - 1) * (width + 4), 0)
+		refreshers[#refreshers + 1] = function(db)
+			b:SetShown(db.perSpec)
+			b.Light(db.spec == i)
+		end
+	end
+	refreshers[#refreshers + 1] = function(db)
+		local current = L.SPECS[C_SpecializationInfo.GetSpecialization()]
+		if not db.perSpec then
+			note:SetText(L.EDIT_ALL)
+		elseif ns.editing and current then
+			note:SetText(L.EDIT_OTHER:format(current))
+		else
+			note:SetText(L.EDIT_OWN)
+		end
+	end
+end
+
 local function Build()
 	window = CreateFrame("Frame", "ShiftwheelOptions", UIParent)
 	window:Hide()
@@ -209,6 +235,7 @@ local function Build()
 	window:RegisterForDrag("LeftButton")
 	window:SetScript("OnDragStart", function(self) self:StartMoving() end)
 	window:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	window:SetScript("OnHide", function() ns.EditSpec(nil) end)
 	UISpecialFrames[#UISpecialFrames + 1] = "ShiftwheelOptions" -- closes with Escape
 
 	Fill(window, "BACKGROUND", unpack(GOLD)):SetAllPoints()
@@ -254,6 +281,7 @@ local function Build()
 
 	local right = { parent = window, x = WIDTH - PAD - COLUMN, y = -44 }
 	Header(right, L.BARS, true)
+	Specs(right)
 	Check(right, "perSpec")
 	Check(right, "barsShown")
 	Header(right, L.ORDER, true)
