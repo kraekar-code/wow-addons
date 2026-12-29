@@ -154,6 +154,28 @@ def glow_textures():
     halo = 0.5 * np.exp(-np.maximum(q - 0.24, 0) / 0.10) + 0.8 * np.exp(-(((q - 0.50) / 0.012) ** 2)) + 0.4 * np.exp(-(((q - 0.66) / 0.01) ** 2))
     stars = np.exp(-(((q - 0.58) / 0.03) ** 2)) * np.abs(np.cos(th * np.pi * 9)) ** 500
     save_glow("moon", (core * (0.62 + 0.38 * smooth((craters - 0.45) * 5)) + (1 - core) * np.maximum(halo, stars)) * fade, 256)
+    # Defensives each have their own band, so they can show together and with the flames.
+    # Barkskin: two rows of staggered bark plates, just inside the rim at 0.9.
+    u = q / 0.9
+    plates = 0
+    for low, high, shift in ((0.80, 0.885, 0), (0.895, 0.985, 0.5)):
+        cell = (th * 22 + shift) % 1
+        side = np.minimum(cell, 1 - cell) * 2 * np.pi * u / 22
+        edge = np.minimum(side - 0.006, np.minimum(u - low, high - u))
+        grain = polar_noise(rng, 9, 260, u, th + 0.004 * np.sin(u * 60))
+        plates = plates + smooth(edge * 220) * (0.4 * np.exp(-np.maximum(edge, 0) / 0.008) + 0.40 + 0.5 * smooth((grain - 0.5) * 4))
+    save_glow("bark", plates)
+    # Survival Instincts: claws that point out of the rim, which is at 1 / 1.3 here.
+    v = q * 1.3
+    along = np.clip((v - 0.99) / 0.22, 0, 1)
+    cell = (th * 20 + 0.6 * along ** 1.6) % 1 - 0.5
+    edge = (0.42 * (1 - along) ** 0.8 - np.abs(cell)) * 2 * np.pi * v / 20
+    claws = smooth(edge * 260) * smooth((v - 0.99) * 220) * (along < 1) * (0.72 + 0.28 * np.exp(-np.maximum(edge, 0) / 0.010))
+    save_glow("claws", np.maximum(claws, np.exp(-(((v - 0.995) / 0.010) ** 2))))
+    # Frenzied Regeneration: three soft arms that flow out of the hub.
+    arm = (th * 3 + 0.75 * np.log(np.maximum(u, 0.05))) % 1 - 0.5
+    flow = np.exp(-((arm / 0.15) ** 2)) * (0.75 + 0.4 * polar_noise(rng, 14, 40, u, th))
+    save_glow("regen", flow * smooth((u - 0.17) * 12) * smooth((0.60 - u) * 7))
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ local function check(ok, msg) if not ok then error(msg, 2) end end
 local function Load(class, db)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
-	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, edit = {} }
+	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, headers = {}, edit = {} }
 	local secrets = setmetatable({}, { __mode = "k" })
 	local function Secret(v)
 		if not W.secret then return v end
@@ -75,7 +75,7 @@ local function Load(class, db)
 	env.UnitClass = function() return class, class end
 	env.AbbreviateNumbers = function(v) return Secret(tostring(W.reveal(v))) end
 	env.EventRegistry = { RegisterCallback = function(_, e, f) W.edit[e] = f end }
-	env.CreateSettingsListSectionHeaderInitializer = function(text) return text end
+	env.CreateSettingsListSectionHeaderInitializer = function(text) local h = { name = text }; W.headers[#W.headers + 1] = h; return h end
 	env.Enum = { PowerType = { Mana = 0, Rage = 1, Energy = 3, ComboPoints = 4, LunarPower = 8 },
 		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 } }
 	env.CurveConstants = { ScaleTo100 = {} }
@@ -93,7 +93,8 @@ local function Load(class, db)
 	env.UnitHealthPercent = function() return Secret(84) end
 	env.GetShapeshiftFormID = function() return W.form end
 	env.C_Spell = { GetOverrideSpell = function(id) return W.eclipseButton or id end }
-	env.C_SpecializationInfo = { GetSpecialization = function() return 2 end }
+	env.C_SpecializationInfo = { GetSpecialization = function() return W.specIndex or 2 end }
+	env.C_SpellBook = { IsSpellKnown = function(id) return W.known ~= nil and W.known[id] == true end }
 	env.C_Secrets = { ShouldSpellAuraBeSecret = function() return W.secret end }
 	env.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return W.auras and W.auras[id] end }
 	W.now, W.timers = 100, {}
@@ -164,6 +165,7 @@ local function Start(db)
 	W.extra = Up(draw, "extra")
 	local drawBurst = ns.DrawBurst
 	W.fx = { flames = Up(drawBurst, "flames"), sun = Up(drawBurst, "sun"), moon = Up(drawBurst, "moon"), rim = Up(drawBurst, "rim") }
+	for kind, show in pairs(Up(drawBurst, "showDefense")) do W.fx[kind] = Up(show, "texture") end
 	W.rows = {}
 	for _, row in ipairs(Up(ns.ApplyBars, "ROWS")) do W.rows[row.key] = row end
 	W.movers = Up(ns.SetMoving, "movers")
@@ -261,6 +263,56 @@ test("own casts light the burst and Eclipse glows, even in arena", function()
 	W.secret, W.auras = false, { [106951] = { expirationTime = W.now + 3 } }
 	W.fire("PLAYER_ENTERING_WORLD"); Glow(true, false, false, "restored"); W.wait(3); Glow(false, false, false, "restored end")
 	W.cmd("burst"); Glow(true, false, false, "preview"); W.cmd("lunar"); Glow(false, false, true, "preview lunar")
+end)
+test("defensives show together and on top of the burst", function()
+	local W = Start()
+	local function Cast(id) W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id) end
+	local function Glow(flames, bark, claws, regen, msg)
+		check(W.fx.flames.shown == flames and W.fx.bark.shown == bark and W.fx.claws.shown == claws and W.fx.regen.shown == regen, msg)
+	end
+	Cast(W.hide(22812)); Glow(false, false, false, false, "off")
+	Cast(106951); Cast(22812); Cast(61336); Cast(22842); Glow(true, true, true, true, "all at once")
+	W.wait(3); Glow(true, true, true, false, "regeneration over")
+	W.wait(3); Glow(true, true, false, false, "instincts over")
+	W.wait(2); Glow(true, false, false, false, "barkskin over, berserk goes on")
+	W.known = { [327993] = true }
+	Cast(22812); W.wait(11); Glow(false, true, false, false, "improved barkskin"); W.wait(1); Glow(false, false, false, false, "12 s")
+	Cast(22842); W.wait(2); Cast(22842); W.wait(2); Glow(false, false, false, true, "second charge starts again")
+	Cast(22812); W.set("defenseGlow", false); Glow(false, false, false, false, "option off"); W.set("defenseGlow", true)
+	W.fire("PLAYER_DEAD"); Glow(false, false, false, false, "death")
+	W.secret, W.auras = false, { [61336] = { expirationTime = W.now + 2 } }
+	W.fire("PLAYER_ENTERING_WORLD"); Glow(false, false, true, false, "restored"); W.wait(2); Glow(false, false, false, false, "restored end")
+	W.cmd("burst"); W.cmd("barkskin"); W.cmd("instincts"); W.cmd("regen"); Glow(true, true, true, true, "previews stack")
+end)
+test("each specialization keeps its own bars and order", function()
+	local W = Start({ version = 5, barWidth = 200, order1 = "MANA", order2 = "HEALTH" })
+	local function Spec(i) W.specIndex = i; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player") end
+	local function Order() local t = {}; for i = 1, 6 do t[i] = W.db["order" .. i] end; return table.concat(t, " ") end
+	local old = "MANA HEALTH ASTRAL RAGE ENERGY COMBO"
+	check(Order() == old and W.db.barWidth == 200, "0.7.0 settings kept")
+	W.set("order1", "ENERGY"); W.set("order2", "COMBO"); W.set("RAGE", false); W.set("barStyle", "neon")
+	Drop(W, W.movers[2], W.bars, 200, 100)
+	local feral = "ENERGY COMBO ASTRAL RAGE MANA HEALTH"
+	check(Order() == feral, "feral order " .. Order())
+	Spec(1)
+	check(Order() == old and W.db.RAGE and W.db.barStyle == "gloss" and W.db.barWidth == 200, "balance untouched")
+	At(W.bars, "CENTER", 0, -200)
+	check(W.rows.MANA.frame.point[3] == 0 and W.rows.RAGE.frame.shown, "balance drawn")
+	W.set("order1", "ASTRAL"); check(Order() == "ASTRAL HEALTH MANA RAGE ENERGY COMBO", "swap after a spec change " .. Order())
+	check(W.headers[3].customNameUpdateFunc() == "Bars (Balance)", "panel names the spec")
+	Spec(2)
+	check(Order() == feral and not W.db.RAGE and W.db.barStyle == "neon", "feral back")
+	At(W.bars, "CENTER", 200, 100); check(W.rows.ENERGY.frame.point[3] == 0 and not W.rows.RAGE.frame.shown, "feral drawn")
+	-- A reload in another specialization, as when switching characters.
+	local db = W.db
+	W = Start(db); check(Order() == feral, "reload")
+	W = Load("DRUID", db); W.specIndex = 1; W.db = db
+	W.fire("ADDON_LOADED", "Shiftwheel"); W.fire("PLAYER_ENTERING_WORLD"); check(db.order1 == "ASTRAL", "login in balance")
+	W = Start(db); check(Order() == feral, "login in feral")
+	W.set("perSpec", false); check(W.headers[3].customNameUpdateFunc() == "Bars", "shared name")
+	Spec(1); check(Order() == feral, "shared"); W.set("order1", "MANA")
+	W.set("perSpec", true); Spec(3); check(W.db.order1 == "MANA", "all start from the shared ones")
+	W.cmd("reset"); check(Order() == "HEALTH MANA ASTRAL RAGE ENERGY COMBO", "reset"); Spec(4); check(W.db.order1 == "HEALTH", "reset everywhere")
 end)
 test("bar highlight changes before the wheel turns", function()
 	local W = Start()
@@ -412,7 +464,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "claws", "regen" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")

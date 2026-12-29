@@ -27,6 +27,50 @@ function ns.Set(key, value)
 	settings[key]:SetValue(value)
 end
 
+local order = {} -- the bar in each place, to know what a swap replaces
+local loading = false -- many settings are changing at once: apply them at the end
+
+local function SetAll(values)
+	loading = true
+	for key, value in pairs(values) do
+		if settings[key] then ns.Set(key, value) else ShiftwheelDB[key] = value end
+	end
+	loading = false
+	for i in ipairs(BARS) do order[i] = ShiftwheelDB["order" .. i] end
+end
+
+-- Settings that each specialization has its own copy of. ShiftwheelDB holds those
+-- in use, and ShiftwheelDB.specs keeps the ones of every specialization.
+local SPEC_KEYS = { "barsShown", "barsScale", "barsX", "barsY", "values", "barStyle", "inactive",
+	"barWidth", "barHeight", "activeHeight", "spacing" }
+for i, key in ipairs(BARS) do
+	SPEC_KEYS[#SPEC_KEYS + 1] = key
+	SPEC_KEYS[#SPEC_KEYS + 1] = "order" .. i
+end
+
+local function CopyBars()
+	local copy = {}
+	for _, key in ipairs(SPEC_KEYS) do copy[key] = ShiftwheelDB[key] end
+	return copy
+end
+
+-- Swaps in the bar settings of the current specialization. The first time, and
+-- when the option is turned back on, every one starts from the settings in use.
+function ns.LoadSpec()
+	local db = ShiftwheelDB
+	local spec = C_SpecializationInfo.GetSpecialization()
+	if not db.perSpec then
+		db.specs = nil
+	elseif not db.specs then
+		db.specs = {}
+		for i in ipairs(L.SPECS) do db.specs[i] = CopyBars() end
+	elseif spec and spec ~= db.spec then
+		if db.spec then db.specs[db.spec] = CopyBars() end
+		if db.specs[spec] then SetAll(db.specs[spec]) end
+	end
+	db.spec = spec or db.spec
+end
+
 function ns.CreateOptions()
 	local layout
 	category, layout = Settings.RegisterVerticalLayoutCategory("Shiftwheel")
@@ -36,12 +80,23 @@ function ns.CreateOptions()
 		local default = ns.defaults[key]
 		local setting = Settings.RegisterAddOnSetting(category, "Shiftwheel_" .. key, key, ShiftwheelDB,
 			type(default), name or L[key], default)
-		setting:SetValueChangedCallback(apply)
+		local onChange = apply
+		setting:SetValueChangedCallback(function()
+			if not loading then onChange() end
+		end)
 		settings[key] = setting
 		return setting
 	end
-	local function Header(text)
-		layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+	local function Header(text, forSpec)
+		local header = CreateSettingsListSectionHeaderInitializer(text)
+		if forSpec then
+			-- Names the specialization that the settings below belong to.
+			header.customNameUpdateFunc = function()
+				local spec = ShiftwheelDB.perSpec and L.SPECS[ShiftwheelDB.spec]
+				return spec and L.FOR_SPEC:format(text, spec) or text
+			end
+		end
+		layout:AddInitializer(header)
 	end
 	local function Checkbox(key, name)
 		Settings.CreateCheckbox(category, Register(key, name), L[key .. "_TIP"])
@@ -79,23 +134,17 @@ function ns.CreateOptions()
 	Checkbox("spinEffects")
 	Checkbox("burstGlow")
 	Checkbox("eclipseGlow")
+	Checkbox("defenseGlow")
 
+	Header(L.BARS, true)
+	apply = function() ns.LoadSpec() end
+	Checkbox("perSpec")
 	apply = function() ns.ApplyBars() end
-	Header(L.BARS)
 	Checkbox("barsShown")
-	Dropdown("barStyle", { "gloss", "flat", "neon" })
-	Slider("inactive", 0.2, 1, 0.05, "%.0f%%", 100)
-	Dropdown("values", { "auto", "number", "percent", "both", "none" })
-	Slider("barsScale", 0.5, 2, 0.05, "%.0f%%", 100)
-	Slider("barWidth", 60, 300, 5, "%.0f", 1)
-	Slider("barHeight", 4, 40, 1, "%.0f", 1)
-	Slider("activeHeight", 4, 40, 1, "%.0f", 1)
-	Slider("spacing", 0, 30, 1, "%.0f", 1)
 	for _, key in ipairs(BARS) do Checkbox(key, L.SHOW:format(L[key]:lower())) end
 
 	-- Picking a bar that is already in another place swaps the two.
-	Header(L.ORDER)
-	local order = {}
+	Header(L.ORDER, true)
 	for i in ipairs(BARS) do order[i] = ShiftwheelDB["order" .. i] end
 	apply = function()
 		for i in ipairs(BARS) do
@@ -113,6 +162,16 @@ function ns.CreateOptions()
 		ns.ApplyBars()
 	end
 	for i in ipairs(BARS) do Dropdown("order" .. i, BARS, nil, L.SLOT:format(i), L.SLOT_TIP) end
+	apply = function() ns.ApplyBars() end
+	Header(L.LOOK, true)
+	Dropdown("barStyle", { "gloss", "flat", "neon" })
+	Slider("inactive", 0.2, 1, 0.05, "%.0f%%", 100)
+	Dropdown("values", { "auto", "number", "percent", "both", "none" })
+	Slider("barsScale", 0.5, 2, 0.05, "%.0f%%", 100)
+	Slider("barWidth", 60, 300, 5, "%.0f", 1)
+	Slider("barHeight", 4, 40, 1, "%.0f", 1)
+	Slider("activeHeight", 4, 40, 1, "%.0f", 1)
+	Slider("spacing", 0, 30, 1, "%.0f", 1)
 	Settings.RegisterAddOnCategory(category)
 end
 
@@ -120,10 +179,12 @@ local commands = {
 	move = function() ns.SetMoving(true); Print(L.UNLOCKED) end,
 	lock = function() ns.SetMoving(false); Print(L.LOCKED) end,
 	reset = function()
-		for key, value in pairs(ns.defaults) do
-			if settings[key] then ns.Set(key, value) else ShiftwheelDB[key] = value end
-		end
+		ShiftwheelDB.specs = nil
+		SetAll(ns.defaults)
+		ns.LoadSpec()
+		ns.DrawBurst()
 		ns.ApplyWheel()
+		ns.PlaceMovers()
 		ns.ApplyBars()
 		ns.PlaceMinimapButton()
 		Print(L.RESET)
@@ -134,7 +195,7 @@ commands[""], commands.unlock = OpenOptions, commands.move
 for _, dock in ipairs({ "left", "right", "top", "bottom", "float" }) do
 	commands[dock] = function() ns.Set("dock", dock) end
 end
-for _, kind in ipairs({ "burst", "solar", "lunar" }) do
+for _, kind in ipairs({ "burst", "solar", "lunar", "barkskin", "instincts", "regen" }) do
 	commands[kind] = function() ns.TestBurst(kind) end
 end
 
