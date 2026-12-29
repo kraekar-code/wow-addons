@@ -33,6 +33,7 @@ function ns.CreateOptions()
 		return setting
 	end
 	Settings.CreateCheckbox(category, Register("locked", L.LOCK), L.LOCK_TIP)
+	Settings.CreateCheckbox(category, Register("right", L.RIGHT), L.RIGHT_TIP)
 	local options = Settings.CreateSliderOptions(0.5, 2, 0.05)
 	options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(v)
 		return ("%.0f%%"):format(v * 100)
@@ -51,6 +52,8 @@ SlashCmdList.SHIFTWHEEL = function(input)
 	elseif cmd == "unlock" then
 		Set("locked", false)
 		Print(L.UNLOCKED)
+	elseif cmd == "left" or cmd == "right" then
+		Set("right", cmd == "right")
 	elseif cmd == "scale" and scale and scale >= 0.5 and scale <= 2 then
 		Set("scale", scale)
 	elseif cmd == "reset" then

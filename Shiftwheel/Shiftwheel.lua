@@ -5,26 +5,27 @@ ns.active = true
 
 local L = ns.L
 local MEDIA = "Interface\\AddOns\\Shiftwheel\\Media\\"
-local DISC, RING, GLOW = MEDIA .. "disc", MEDIA .. "ring", MEDIA .. "glow"
+local DOT = MEDIA .. "dot"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local Power = Enum.PowerType
 local EASE = Enum.StatusBarInterpolation.ExponentialEaseOut
 local INSTANT = Enum.StatusBarInterpolation.Immediate
 
-local WHEEL_SIZE, ORBIT, NODE_SIZE, MEDAL_SIZE = 190, 74, 34, 86
-local BAR_WIDTH, ROW_HEIGHT = 130, 22
-local SPIN_TIME = 0.25
+local RADIUS = 120
+local BAR_WIDTH, ROW_HEIGHT, NAME_HEIGHT = 130, 22, 28
+local BARS_WIDTH, GAP = 64 + BAR_WIDTH + 52, 16
+local SPIN_TIME = 0.3
 local STEP = 2 * math.pi / 5
 
-ns.defaults = { locked = false, scale = 1, x = 0, y = -180 }
+ns.defaults = { locked = false, right = false, scale = 1, x = 0, y = -180 }
 
--- Clockwise order on the wheel. The active form is brought to the top.
+-- Order on the wheel, from top to bottom. It matches tools/bake.py.
 local FORMS = {
-	{ key = "HUMAN", icon = "Interface\\Icons\\ClassIcon_Druid", color = { 0.35, 0.66, 1 }, power = "MANA" },
-	{ key = "BEAR", spell = 5487, color = { 1, 0.35, 0.30 }, power = "RAGE" },
-	{ key = "CAT", spell = 768, color = { 1, 0.82, 0.25 }, power = "ENERGY" },
-	{ key = "MOONKIN", spell = 24858, color = { 0.71, 0.55, 1 }, power = "LUNAR_POWER" },
-	{ key = "TRAVEL", spell = 783, color = { 0.37, 0.84, 0.54 }, power = "MANA" },
+	{ key = "HUMAN", art = "human", color = { 0.35, 0.66, 1 }, power = "MANA" },
+	{ key = "BEAR", art = "bear", color = { 1, 0.35, 0.30 }, power = "RAGE" },
+	{ key = "CAT", art = "cat", color = { 1, 0.82, 0.25 }, power = "ENERGY" },
+	{ key = "MOONKIN", art = "moonkin", color = { 0.71, 0.55, 1 }, power = "LUNAR_POWER" },
+	{ key = "TRAVEL", art = "travel", color = { 0.37, 0.84, 0.54 }, power = "MANA" },
 }
 local HUMAN, BEAR, CAT, MOONKIN, TRAVEL = 1, 2, 3, 4, 5
 
@@ -47,30 +48,13 @@ local ROWS = {
 local rowByToken = {}
 
 local frame = CreateFrame("Frame", "ShiftwheelFrame", UIParent)
-frame:SetSize(WHEEL_SIZE + 24 + 64 + BAR_WIDTH + 52, WHEEL_SIZE)
+frame:SetSize(RADIUS + GAP + BARS_WIDTH, RADIUS * 2)
 frame:SetPoint("CENTER", 0, ns.defaults.y)
 frame:SetClampedToScreen(true)
 frame:SetMovable(true)
 frame:RegisterForDrag("LeftButton")
 frame:EnableMouse(false)
 ns.frame = frame
-
-local function Texture(parent, layer, file, size)
-	local t = parent:CreateTexture(nil, layer)
-	t:SetTexture(file)
-	t:SetSize(size, size)
-	return t
-end
-
-local function RoundIcon(parent, size)
-	local icon = Texture(parent, "ARTWORK", nil, size)
-	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	local mask = parent:CreateMaskTexture()
-	mask:SetTexture(DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	mask:SetAllPoints(icon)
-	icon:AddMaskTexture(mask)
-	return icon
-end
 
 local function Text(parent, font)
 	local fs = parent:CreateFontString(nil, "OVERLAY", font)
@@ -80,56 +64,36 @@ end
 
 ---------------------------------------------------------------- wheel
 
+-- Half of the disc is outside this frame, which clips it.
 local wheel = CreateFrame("Frame", nil, frame)
-wheel:SetSize(WHEEL_SIZE, WHEEL_SIZE)
-wheel:SetPoint("LEFT")
+wheel:SetSize(RADIUS, RADIUS * 2)
+wheel:SetClipsChildren(true)
+local disc = CreateFrame("Frame", nil, wheel)
+disc:SetSize(RADIUS * 2, RADIUS * 2)
 
-local orbit = Texture(wheel, "BACKGROUND", RING, ORBIT * 2)
-orbit:SetPoint("CENTER")
-orbit:SetVertexColor(1, 1, 1, 0.18)
-
-local medal = CreateFrame("Frame", nil, wheel)
-medal:SetSize(MEDAL_SIZE, MEDAL_SIZE)
-medal:SetPoint("CENTER")
-local glow = Texture(medal, "BACKGROUND", GLOW, MEDAL_SIZE * 1.6)
-glow:SetPoint("CENTER")
-glow:SetBlendMode("ADD")
-local rim = Texture(medal, "BORDER", DISC, MEDAL_SIZE)
-rim:SetPoint("CENTER")
-local medalIcon = RoundIcon(medal, MEDAL_SIZE - 10)
-medalIcon:SetPoint("CENTER")
-local formName = Text(medal, "GameFontNormalLarge")
-formName:SetPoint("CENTER", medal, "BOTTOM", 0, 8)
-do
-	local font, size = formName:GetFont()
-	formName:SetFont(font, size, "OUTLINE")
+local function DiscTexture(layer)
+	local t = disc:CreateTexture(nil, layer)
+	t:SetAllPoints()
+	return t
 end
 
-local pulse = medal:CreateAnimationGroup()
-local grow = pulse:CreateAnimation("Scale")
-grow:SetScaleFrom(1.16, 1.16)
-grow:SetScaleTo(1, 1)
-grow:SetDuration(SPIN_TIME)
-grow:SetSmoothing("OUT")
-
-local nodes = {}
-for i, form in ipairs(FORMS) do
-	local node = CreateFrame("Frame", nil, wheel)
-	node:SetSize(NODE_SIZE, NODE_SIZE)
-	node.rim = Texture(node, "BORDER", DISC, NODE_SIZE)
-	node.rim:SetPoint("CENTER")
-	node.icon = RoundIcon(node, NODE_SIZE - 4)
-	node.icon:SetPoint("CENTER")
-	node.rim:SetVertexColor(unpack(form.color))
-	nodes[i] = node
-end
+-- One blurred disc with every form, and one sharp portion for each form.
+local blurred = DiscTexture("BACKGROUND")
+local sharp = {}
+for i in ipairs(FORMS) do sharp[i] = DiscTexture("ARTWORK") end
+local highlight = DiscTexture("OVERLAY")
 
 local rotation, spinFrom, spinTo, spinElapsed = 0, 0, 0, 0
+local direction = 1 -- 1 with the wheel on the left, -1 on the right
 
-local function PlaceNodes()
-	for i, node in ipairs(nodes) do
-		local a = (i - 1) * STEP + rotation
-		node:SetPoint("CENTER", wheel, "CENTER", math.sin(a) * ORBIT, math.cos(a) * ORBIT)
+local function DrawWheel()
+	blurred:SetRotation(rotation * direction)
+	for i, portion in ipairs(sharp) do
+		local offset = math.abs(((i - 1) * STEP - rotation + math.pi) % (2 * math.pi) - math.pi)
+		local alpha = math.max(0, 1 - offset / (STEP * 0.55))
+		portion:SetShown(alpha > 0)
+		portion:SetAlpha(alpha)
+		portion:SetRotation(rotation * direction)
 	end
 end
 
@@ -142,12 +106,11 @@ local function Spin(self, elapsed)
 		rotation = spinTo % (2 * math.pi)
 		self:SetScript("OnUpdate", nil)
 	end
-	PlaceNodes()
+	DrawWheel()
 end
 
 local function SpinTo(index, instant)
-	local target = -(index - 1) * STEP
-	local delta = (target - rotation + math.pi) % (2 * math.pi) - math.pi
+	local delta = ((index - 1) * STEP - rotation + math.pi) % (2 * math.pi) - math.pi
 	spinFrom, spinTo, spinElapsed = rotation, rotation + delta, instant and SPIN_TIME or 0
 	wheel:SetScript("OnUpdate", Spin)
 	if instant then Spin(wheel, 0) end
@@ -156,8 +119,30 @@ end
 ---------------------------------------------------------------- resource rows
 
 local bars = CreateFrame("Frame", nil, frame)
-bars:SetSize(64 + BAR_WIDTH + 52, ROW_HEIGHT * #ROWS)
-bars:SetPoint("LEFT", wheel, "RIGHT", 24, 0)
+bars:SetSize(BARS_WIDTH, NAME_HEIGHT + ROW_HEIGHT * #ROWS)
+
+local formName = Text(bars, "GameFontNormalLarge")
+formName:SetPoint("TOPLEFT")
+do
+	local font = formName:GetFont()
+	formName:SetFont(font, 20, "OUTLINE")
+end
+
+local function PlaceWheel(right)
+	direction = right and -1 or 1
+	local side, other = right and "RIGHT" or "LEFT", right and "LEFT" or "RIGHT"
+	local suffix = right and "_right" or "_left"
+	wheel:ClearAllPoints()
+	wheel:SetPoint(side, frame, side)
+	disc:ClearAllPoints()
+	disc:SetPoint("CENTER", wheel, side)
+	bars:ClearAllPoints()
+	bars:SetPoint(other, frame, other)
+	blurred:SetTexture(MEDIA .. "disc" .. suffix)
+	highlight:SetTexture(MEDIA .. "frame" .. suffix)
+	for i, form in ipairs(FORMS) do sharp[i]:SetTexture(MEDIA .. form.art .. suffix) end
+	DrawWheel()
+end
 
 local function CreateBar(parent, file, color)
 	local bar = CreateFrame("StatusBar", nil, parent)
@@ -173,7 +158,7 @@ end
 for _, row in ipairs(ROWS) do
 	rowByToken[row.token] = row
 	row.frame = CreateFrame("Frame", nil, bars)
-	row.frame:SetSize(64 + BAR_WIDTH + 52, ROW_HEIGHT)
+	row.frame:SetSize(BARS_WIDTH, ROW_HEIGHT)
 	row.name = Text(row.frame, "GameFontHighlightSmall")
 	row.name:SetPoint("LEFT")
 	row.name:SetText(L[row.label])
@@ -181,7 +166,7 @@ for _, row in ipairs(ROWS) do
 		row.dots = {}
 		for i = 1, row.pips do
 			-- A one-point bar per dot also works when the value is secret.
-			local dot = CreateBar(row.frame, DISC, row.color)
+			local dot = CreateBar(row.frame, DOT, row.color)
 			dot:SetPoint("LEFT", 64 + (i - 1) * 21, 0)
 			dot:SetMinMaxValues(i - 1, i)
 			row.dots[i] = dot
@@ -224,7 +209,7 @@ local function UpdateRow(row, instant)
 end
 
 local function LayoutRows()
-	local y = 0
+	local y = -NAME_HEIGHT
 	for _, row in ipairs(ROWS) do
 		if row.optional then
 			local max = UnitPowerMax("player", row.power)
@@ -237,7 +222,7 @@ local function LayoutRows()
 			y = y - ROW_HEIGHT
 		end
 	end
-	bars:SetHeight(math.max(-y, 1))
+	bars:SetHeight(-y)
 end
 
 local function HighlightRows(form)
@@ -272,29 +257,11 @@ local function UpdateForm(instant)
 	current = index
 	local form = FORMS[index]
 	local r, g, b = unpack(form.color)
-	rim:SetVertexColor(r, g, b)
-	glow:SetVertexColor(r, g, b, 0.8)
-	medalIcon:SetTexture(form.texture)
+	highlight:SetVertexColor(r, g, b)
 	formName:SetText(L[form.key])
 	formName:SetTextColor(r, g, b)
-	for i, node in ipairs(nodes) do node:SetAlpha(i == index and 1 or 0.5) end
 	HighlightRows(form)
 	SpinTo(index, instant)
-	pulse:Stop()
-	if not instant then pulse:Play() end
-end
-
-local function LoadIcons()
-	for i, form in ipairs(FORMS) do
-		if form.spell then
-			-- The second value is the icon without the "form is active" override.
-			local icon, original = C_Spell.GetSpellTexture(form.spell)
-			form.texture = original or icon
-		else
-			form.texture = form.icon
-		end
-		nodes[i].icon:SetTexture(form.texture)
-	end
 end
 
 local function RefreshAll(instant)
@@ -317,6 +284,7 @@ function ns.ApplySettings()
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", UIParent, "CENTER", db.x / db.scale, db.y / db.scale)
 	frame:EnableMouse(not db.locked)
+	PlaceWheel(db.right)
 	hint:SetShown(not db.locked)
 	backdrop:SetShown(not db.locked)
 end
@@ -349,7 +317,6 @@ function handlers.ADDON_LOADED(name)
 end
 
 function handlers.PLAYER_ENTERING_WORLD()
-	LoadIcons()
 	current = nil
 	UpdateForm(true)
 	RefreshAll(true)

@@ -34,6 +34,7 @@ local function Load(class, locale, db)
 		function impl.SetValue(s, v) check(v ~= nil, "nil value"); s.value = W.reveal(v) end
 		function impl.SetMinMaxValues(s, a, b) s.min, s.max = W.reveal(a), W.reveal(b) end
 		function impl.SetTexture(s, v) s.texture = v end
+		function impl.SetRotation(s, v) s.rotation = v end
 		function impl.SetHeight(s, v) s.height = v end
 		function impl.SetPoint(s, ...) s.point = { ... } end
 		function impl.GetCenter(s) if s.center then return unpack(s.center) end return 800, 450 end
@@ -118,9 +119,12 @@ local function Start(...)
 	W.fire("PLAYER_ENTERING_WORLD")
 	local h = Up(W.ns.frame.scripts.OnEvent, "handlers")
 	local update = Up(h.PLAYER_ENTERING_WORLD, "UpdateForm")
-	W.name, W.nodes = Up(update, "formName"), Up(update, "nodes")
+	W.name = Up(update, "formName")
 	W.rows = Up(h.UNIT_POWER_FREQUENT, "rowByToken")
-	W.wheel = Up(Up(update, "SpinTo"), "wheel")
+	local spin = Up(update, "SpinTo")
+	W.wheel = Up(spin, "wheel")
+	W.draw = Up(Up(spin, "Spin"), "DrawWheel")
+	W.sharp, W.blurred = Up(W.draw, "sharp"), Up(W.draw, "blurred")
 	return W
 end
 local function Shift(W, id)
@@ -135,17 +139,21 @@ end
 local tests = {}
 local function test(name, f) tests[#tests + 1] = { name, f } end
 
-test("every form shows its name, goes to the top and lights its bar", function()
+test("every form shows its name, is the only sharp one and lights its bar", function()
 	local W = Start("DRUID", "frFR")
-	local cases = { { 5, "Ours", 2, "RAGE" }, { 1, "Félin", 3, "ENERGY" }, { 31, "Sélénien", 4, "LUNAR_POWER" },
-		{ 1, "Félin", 3, "ENERGY" }, { 35, "Sélénien", 4, "LUNAR_POWER" }, { nil, "Humain", 1, "MANA" },
-		{ 3, "Voyage", 5, "MANA" }, { 4, "Voyage", 5, "MANA" }, { 27, "Voyage", 5, "MANA" }, { 36, "Humain", 1, "MANA" } }
+	local cases = { { 5, "Bear", 2, "RAGE" }, { 1, "Cat", 3, "ENERGY" }, { 31, "Moonkin", 4, "LUNAR_POWER" },
+		{ 1, "Cat", 3, "ENERGY" }, { 35, "Moonkin", 4, "LUNAR_POWER" }, { nil, "Human", 1, "MANA" },
+		{ 3, "Travel", 5, "MANA" }, { 4, "Travel", 5, "MANA" }, { 27, "Travel", 5, "MANA" }, { 36, "Human", 1, "MANA" } }
 	for i = 1, 10 do
 		local c = cases[i]
 		Shift(W, c[1])
 		check(W.name.text == c[2], "name " .. tostring(W.name.text))
-		local p = W.nodes[c[3]].point
-		check(math.abs(p[4]) < 0.01 and math.abs(p[5] - 74) < 0.01, "node not on top for " .. c[2])
+		local angle = (c[3] - 1) * 2 * math.pi / 5
+		check(math.abs(W.blurred.rotation - angle) < 0.001, "wheel angle for " .. c[2])
+		for i, portion in ipairs(W.sharp) do
+			check(portion.shown == (i == c[3]), "sharp portion " .. i .. " in " .. c[2])
+		end
+		check(W.sharp[c[3]].alpha > 0.999, "not fully sharp")
 		check(W.wheel.scripts.OnUpdate == nil, "animation still running")
 		for token, row in pairs(W.rows) do
 			if row.bar then check((row.bar.height == 18) == (token == c[4]), token .. " highlight in " .. c[2]) end
@@ -176,6 +184,24 @@ test("astral power is hidden outside Balance", function()
 	check(W.rows.LUNAR_POWER.frame.shown, "should show")
 	W.spec = "feral"; W.fire("PLAYER_SPECIALIZATION_CHANGED")
 	check(not W.rows.LUNAR_POWER.frame.shown, "should hide")
+end)
+test("the wheel can sit on the right, mirrored", function()
+	local W = Start("DRUID", "enUS")
+	local cmd = W.env.SlashCmdList.SHIFTWHEEL
+	Shift(W, 5)
+	check(W.wheel.point[1] == "LEFT" and W.sharp[2].texture:find("bear_left$"), "left")
+	cmd("right")
+	check(W.env.ShiftwheelDB.right and W.wheel.point[1] == "RIGHT", "right")
+	check(W.sharp[2].texture:find("bear_right$") and W.blurred.rotation < 0, "mirrored art")
+	cmd("left"); check(W.wheel.point[1] == "LEFT" and W.blurred.rotation > 0, "back to left")
+end)
+test("every texture exists", function()
+	for _, side in ipairs({ "left", "right" }) do
+		for _, n in ipairs({ "disc", "frame", "human", "bear", "cat", "moonkin", "travel" }) do
+			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
+		end
+	end
+	assert(io.open("Shiftwheel/Media/dot.tga")):close()
 end)
 test("drag, lock, scale and reset", function()
 	local W = Start("DRUID", "enUS", { scale = 2 })
