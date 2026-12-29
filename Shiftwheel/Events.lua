@@ -20,7 +20,6 @@ function handlers.ADDON_LOADED(name)
 	for key, value in pairs(ns.defaults) do
 		if ShiftwheelDB[key] == nil then ShiftwheelDB[key] = value end
 	end
-	ns.CreateOptions()
 	ns.PlaceMinimapButton()
 end
 

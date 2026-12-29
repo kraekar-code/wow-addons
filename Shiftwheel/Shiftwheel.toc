@@ -14,5 +14,6 @@ Burst.lua
 Bars.lua
 Movers.lua
 Options.lua
+Window.lua
 Minimap.lua
 Events.lua

@@ -7,7 +7,7 @@ local function check(ok, msg) if not ok then error(msg, 2) end end
 local function Load(class, db)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
-	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, headers = {}, edit = {} }
+	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, edit = {} }
 	local secrets = setmetatable({}, { __mode = "k" })
 	local function Secret(v)
 		if not W.secret then return v end
@@ -15,12 +15,13 @@ local function Load(class, db)
 	end
 	W.reveal = function(v) if secrets[v] ~= nil then return secrets[v] end return v end
 
-	local function Widget(kind)
-		local o = { kind = kind, shown = true, alpha = 1, scripts = {}, scale = 1, events = {} }
+	local function Widget(kind, parent)
+		local o = { parent = parent, points = {}, children = {}, kind = kind, shown = true, alpha = 1, scripts = {}, scale = 1, events = {} }
+		if parent then parent.children[#parent.children + 1] = o end
 		local impl = {}
-		function impl.CreateTexture() return Widget("Texture") end
+		function impl.CreateTexture(s, _, layer) local w = Widget("Texture", s); w.layer = layer; return w end
 		function impl.CreateMaskTexture() return Widget("Mask") end
-		function impl.CreateFontString() return Widget("FontString") end
+		function impl.CreateFontString(s, _, layer, font) local w = Widget("FontString", s); w.layer, w.font = layer, font; return w end
 		function impl.CreateAnimationGroup() return Widget("AnimationGroup") end
 		function impl.CreateAnimation() return Widget("Animation") end
 		function impl.GetFont() return "font", 12, "" end
@@ -47,7 +48,13 @@ local function Load(class, db)
 		function impl.RemoveMaskTexture(s, m) check(s.mask == m, "mask not there"); s.mask = nil end
 		function impl.Hide(s) s.shown = false end
 		function impl.SetHeight(s, v) s.height = v end
-		function impl.SetPoint(s, ...) s.point = { ... } end
+		function impl.SetPoint(s, ...) s.point = { ... }; s.points[#s.points + 1] = s.point end
+		function impl.SetAllPoints(s, to) s.all = to or s.parent end
+		function impl.ClearAllPoints(s) s.points = {} end
+		function impl.SetColorTexture(s, ...) s.fill = { ... } end
+		function impl.SetTextColor(s, ...) s.color = { ... } end
+		function impl.IsShown(s) return s.shown end
+		function impl.SetProtected() error("protected frame") end
 		function impl.GetCenter(s) if s.center then return unpack(s.center) end return 800, 450 end
 		function impl.SetScript(s, n, f) s.scripts[n] = f end
 		function impl.GetScript(s, n) return s.scripts[n] end
@@ -71,11 +78,11 @@ local function Load(class, db)
 	env.GetCursorPosition = function() return unpack(W.cursor) end
 	local function nothing() end
 	env.GameTooltip = { SetOwner = nothing, SetText = nothing, AddLine = nothing, Show = nothing, Hide = nothing }
-	env.CreateFrame = function(kind, name) local f = Widget(kind); if name then env[name] = f end; return f end
+	env.CreateFrame = function(kind, name, parent, template) check(not template, "template"); local f = Widget(kind, parent); if name then env[name] = f end; return f end
 	env.UnitClass = function() return class, class end
 	env.AbbreviateNumbers = function(v) return Secret(tostring(W.reveal(v))) end
 	env.EventRegistry = { RegisterCallback = function(_, e, f) W.edit[e] = f end }
-	env.CreateSettingsListSectionHeaderInitializer = function(text) local h = { name = text }; W.headers[#W.headers + 1] = h; return h end
+	env.UISpecialFrames = {}
 	env.Enum = { PowerType = { Mana = 0, Rage = 1, Energy = 3, ComboPoints = 4, LunarPower = 8 },
 		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 } }
 	env.CurveConstants = { ScaleTo100 = {} }
@@ -107,32 +114,15 @@ local function Load(class, db)
 	env.C_Timer = { NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return {} end,
 		NewTimer = function(s, f) local t = { at = W.now + s, f = f }; function t:Cancel() W.timers[t] = nil end; W.timers[t] = true; return t end }
 	env.InCombatLockdown = function() return W.combat end
-	env.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
 	env.print = function(s) W.prints[#W.prints + 1] = s end
 	env.SlashCmdList = {}
-	local S = {}
-	env.Settings = S
-	function S.RegisterVerticalLayoutCategory() return { GetID = function() return 7 end }, { AddInitializer = function() end } end
-	function S.RegisterAddOnSetting(_, _, key, tbl, kind, name, default)
-		check(type(name) == "string", "no name for " .. key)
-		check(type(tbl[key]) == kind and type(default) == kind, "setting type")
-		local s = {}
-		function s:SetValueChangedCallback(f) self.cb = f end
-		function s:SetValue(v) if tbl[key] ~= v then tbl[key] = v; self.cb(self, v) end end
-		return s
-	end
-	function S.CreateControlTextContainer()
-		local t = {}
-		return { Add = function(_, v, label) check(v and label, "option without a label"); t[#t + 1] = v end, GetData = function() return t end }
-	end
-	function S.CreateDropdown(_, setting, options) check(#options() > 1, "options") end
-	S.CreateCheckbox, S.CreateSlider, S.RegisterAddOnCategory = function() end, function() end, function() end
-	function S.CreateSliderOptions() return { SetLabelFormatter = function() end } end
-	function S.OpenToCategory(id) W.opened = id end
+	-- Opening the game's options panel is restricted in combat, so only registration is here.
+	env.Settings = { RegisterCanvasLayoutCategory = function(page, name) check(page and name, "page"); return {}, {} end,
+		RegisterAddOnCategory = function(category) check(category, "category") end }
 
 	env.ShiftwheelDB = db
 	local ns = {}
-	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Movers", "Options", "Minimap", "Events" }) do
+	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Movers", "Options", "Window", "Minimap", "Events" }) do
 		local chunk = assert(loadfile("Shiftwheel/" .. file .. ".lua"))
 		setfenv(chunk, env)
 		chunk("Shiftwheel", ns)
@@ -290,16 +280,15 @@ test("each specialization keeps its own bars and order", function()
 	local function Order() local t = {}; for i = 1, 6 do t[i] = W.db["order" .. i] end; return table.concat(t, " ") end
 	local old = "MANA HEALTH ASTRAL RAGE ENERGY COMBO"
 	check(Order() == old and W.db.barWidth == 200, "0.7.0 settings kept")
-	W.set("order1", "ENERGY"); W.set("order2", "COMBO"); W.set("RAGE", false); W.set("barStyle", "neon")
+	for i = 5, 2, -1 do W.ns.MoveBar(i, -1) end; W.ns.MoveBar(6, 1); W.set("RAGE", false); W.set("barStyle", "neon")
 	Drop(W, W.movers[2], W.bars, 200, 100)
-	local feral = "ENERGY COMBO ASTRAL RAGE MANA HEALTH"
+	local feral = "ENERGY MANA HEALTH ASTRAL RAGE COMBO"
 	check(Order() == feral, "feral order " .. Order())
 	Spec(1)
 	check(Order() == old and W.db.RAGE and W.db.barStyle == "gloss" and W.db.barWidth == 200, "balance untouched")
 	At(W.bars, "CENTER", 0, -200)
 	check(W.rows.MANA.frame.point[3] == 0 and W.rows.RAGE.frame.shown, "balance drawn")
-	W.set("order1", "ASTRAL"); check(Order() == "ASTRAL HEALTH MANA RAGE ENERGY COMBO", "swap after a spec change " .. Order())
-	check(W.headers[3].customNameUpdateFunc() == "Bars (Balance)", "panel names the spec")
+	W.ns.MoveBar(1, 1); check(Order() == "HEALTH MANA ASTRAL RAGE ENERGY COMBO", "move after a spec change " .. Order())
 	Spec(2)
 	check(Order() == feral and not W.db.RAGE and W.db.barStyle == "neon", "feral back")
 	At(W.bars, "CENTER", 200, 100); check(W.rows.ENERGY.frame.point[3] == 0 and not W.rows.RAGE.frame.shown, "feral drawn")
@@ -307,12 +296,47 @@ test("each specialization keeps its own bars and order", function()
 	local db = W.db
 	W = Start(db); check(Order() == feral, "reload")
 	W = Load("DRUID", db); W.specIndex = 1; W.db = db
-	W.fire("ADDON_LOADED", "Shiftwheel"); W.fire("PLAYER_ENTERING_WORLD"); check(db.order1 == "ASTRAL", "login in balance")
+	W.fire("ADDON_LOADED", "Shiftwheel"); W.fire("PLAYER_ENTERING_WORLD"); check(db.order1 == "HEALTH", "login in balance")
 	W = Start(db); check(Order() == feral, "login in feral")
-	W.set("perSpec", false); check(W.headers[3].customNameUpdateFunc() == "Bars", "shared name")
-	Spec(1); check(Order() == feral, "shared"); W.set("order1", "MANA")
+	W.set("perSpec", false);
+	Spec(1); check(Order() == feral, "shared"); W.ns.MoveBar(1, 1)
 	W.set("perSpec", true); Spec(3); check(W.db.order1 == "MANA", "all start from the shared ones")
 	W.cmd("reset"); check(Order() == "HEALTH MANA ASTRAL RAGE ENERGY COMBO", "reset"); Spec(4); check(W.db.order1 == "HEALTH", "reset everywhere")
+end)
+-- Finds a button of the options window by its text, or by the text beside it.
+local function Find(frame, text, out)
+	out = out or {}
+	for _, child in ipairs(frame.children) do
+		if child.text == text then out[#out + 1] = frame end
+		Find(child, text, out)
+	end
+	return out
+end
+test("the options window changes settings in combat and follows the specialization", function()
+	local W = Start()
+	W.combat = true
+	check(not W.env.ShiftwheelOptions, "built only when needed")
+	W.cmd("options")
+	local window = W.env.ShiftwheelOptions
+	local function Click(text, n) local b = Find(window, text)[n or 1]; check(b, "no " .. text); b.scripts.OnClick(b, "LeftButton") end
+	check(#Find(window, "Bars (Feral)") == 1, "names the spec")
+	Click("Neon"); check(W.db.barStyle == "neon" and W.rows.MANA.bar.texture:find("neon"), "style")
+	Click("Right"); check(W.db.dock == "right", "dock"); Click("Defensive effects"); check(not W.db.defenseGlow, "check box")
+	Click("Mana"); check(not W.db.MANA and not W.rows.MANA.frame.shown, "hide a bar")
+	local line = Find(window, "Mana")[1].parent
+	for _, b in ipairs(line.children) do if b.point[1] == "RIGHT" and not b.point[2] then b.scripts.OnClick(b) end end
+	check(W.db.order3 == "MANA" and #Find(window, "Mana") == 1, "move down")
+	local slider = Find(window, "Bar width")[1]
+	for _, c in ipairs(slider.children) do if c.kind == "Slider" then
+		check(c.value == 180, "slider value"); c.scripts.OnValueChanged(c, 223, true); check(W.db.barWidth == 225 and c.value == 225, "slider")
+		c.scripts.OnValueChanged(c, 100, false); check(W.db.barWidth == 225, "only the player changes it")
+	end end
+	W.specIndex = 3; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+	check(#Find(window, "Bars (Guardian)") == 1 and W.db.barWidth == 180 and slider.children[2].text == "180", "follows the spec")
+	Click("Move wheel and bars"); check(W.movers[1].shown, "move"); Click("Move wheel and bars"); check(not W.movers[1].shown, "move off")
+	Click("Barkskin"); check(not W.fx.bark.shown, "off"); Click("Defensive effects"); check(W.fx.bark.shown, "on")
+	Click("Reset everything"); check(W.db.dock == "right", "asks first"); Click("Click again to reset"); check(W.db.dock == "left", "reset")
+	check(#Find(window, "Reset everything") == 1, "label back")
 end)
 test("bar highlight changes before the wheel turns", function()
 	local W = Start()
@@ -417,10 +441,9 @@ test("only the active bar is lit, in all three styles", function()
 end)
 test("bars follow the chosen order", function()
 	local W = Start()
-	W.set("order1", "ENERGY")
-	check(W.db.order1 == "ENERGY" and W.db.order5 == "HEALTH", "swapped")
-	check(W.rows.ENERGY.frame.point[3] == 0 and W.rows.HEALTH.frame.point[3] < W.rows.MANA.frame.point[3], "drawn in order")
-	W.set("order2", "ENERGY"); W.set("order6", "MANA")
+	W.ns.MoveBar(2, -1); W.ns.MoveBar(1, -1)
+	check(W.db.order1 == "MANA" and W.db.order2 == "HEALTH", "swapped")
+	check(W.rows.MANA.frame.point[3] == 0 and W.rows.HEALTH.frame.point[3] < 0, "drawn in order")
 	W.cmd("reset")
 	for i, key in ipairs({ "HEALTH", "MANA", "ASTRAL", "RAGE", "ENERGY", "COMBO" }) do check(W.db["order" .. i] == key, "reset " .. i) end
 end)
@@ -432,7 +455,7 @@ end)
 test("the minimap button opens the options, moves things and slides around", function()
 	local W = Start()
 	local button = W.env.ShiftwheelMinimapButton
-	button.scripts.OnClick(button, "LeftButton"); check(W.opened == 7, "options")
+	button.scripts.OnClick(button, "LeftButton"); check(W.env.ShiftwheelOptions.shown, "options")
 	button.scripts.OnClick(button, "RightButton"); check(W.movers[1].shown, "move on")
 	button.scripts.OnClick(button, "RightButton"); check(not W.movers[1].shown, "move off")
 	button.scripts.OnEnter(button); button.scripts.OnDragStart(button)
@@ -454,8 +477,8 @@ test("commands, reset and combat", function()
 	W.set("barsScale", 1.5); W.db.barsX = 77; W.cmd("float"); W.cmd("reset")
 	check(W.db.barsScale == 1 and W.db.barsX == 0 and W.db.dock == "left", "reset")
 	At(W.bars, "CENTER", 0, -200)
-	W.cmd(""); check(W.opened == 7, "options")
-	W.opened, W.combat = nil, true; W.cmd("options"); check(not W.opened, "options in combat")
+	W.combat = true; W.cmd(""); check(W.env.ShiftwheelOptions.shown, "options open in combat")
+	W.cmd("options"); check(not W.env.ShiftwheelOptions.shown, "and close")
 	W.cmd("nonsense"); check(W.prints[#W.prints]:find("Commands"), "help")
 end)
 test("every texture exists", function()
@@ -464,7 +487,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "claws", "regen" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "claws", "regen", "arrow" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")

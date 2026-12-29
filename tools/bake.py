@@ -154,6 +154,8 @@ def glow_textures():
     halo = 0.5 * np.exp(-np.maximum(q - 0.24, 0) / 0.10) + 0.8 * np.exp(-(((q - 0.50) / 0.012) ** 2)) + 0.4 * np.exp(-(((q - 0.66) / 0.01) ** 2))
     stars = np.exp(-(((q - 0.58) / 0.03) ** 2)) * np.abs(np.cos(th * np.pi * 9)) ** 500
     save_glow("moon", (core * (0.62 + 0.38 * smooth((craters - 0.45) * 5)) + (1 - core) * np.maximum(halo, stars)) * fade, 256)
+    # Arrow of the options window, pointing up.
+    save_glow("arrow", smooth((np.minimum(0.62 - y / (N / 2), (y / (N / 2) + 0.62) * 0.55 - np.abs(x / (N / 2)) * 0.9)) * 30), 32)
     # Defensives each have their own band, so they can show together and with the flames.
     # Barkskin: two rows of staggered bark plates, just inside the rim at 0.9.
     u = q / 0.9

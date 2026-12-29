@@ -50,6 +50,7 @@ local wheelMover = CreateMover(ns.wheel, L.WHEEL, "wheelScale", function(x, y)
 	if dock == "float" and db.dock ~= "float" then ns.Set("facing", db.dock) end
 	ns.Set("dock", dock)
 	ns.ApplyWheel()
+	ns.RefreshOptions()
 end)
 
 local barsMover = CreateMover(ns.bars, L.BARS, "barsScale", function(x, y)
@@ -75,6 +76,7 @@ function ns.SetMoving(on)
 	ns.moving = on
 	ns.PlaceMovers()
 	for _, mover in ipairs(movers) do mover:SetShown(on) end
+	ns.RefreshOptions()
 end
 
 -- The game's own Edit Mode shows and hides the movers.
