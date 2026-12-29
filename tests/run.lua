@@ -257,8 +257,8 @@ end)
 test("defensives show together and on top of the burst", function()
 	local W = Start()
 	local function Cast(id) W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id) end
-	local function Glow(flames, bark, claws, regen, msg)
-		check(W.fx.flames.shown == flames and W.fx.bark.shown == bark and W.fx.claws.shown == claws and W.fx.regen.shown == regen, msg)
+	local function Glow(flames, bark, chain, regen, msg)
+		check(W.fx.flames.shown == flames and W.fx.bark.shown == bark and W.fx.chain.shown == chain and W.fx.regen.shown == regen, msg)
 	end
 	Cast(W.hide(22812)); Glow(false, false, false, false, "off")
 	Cast(106951); Cast(22812); Cast(61336); Cast(22842); Glow(true, true, true, true, "all at once")
@@ -511,7 +511,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "claws", "regen", "arrow" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "chain", "regen", "arrow" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")

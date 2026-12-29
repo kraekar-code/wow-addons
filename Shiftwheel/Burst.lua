@@ -19,8 +19,8 @@ local ECLIPSE, ECLIPSE_TIME = 1239669, 15 -- the button, which becomes one of th
 local ECLIPSES = { [1233346] = "solar", [1233272] = "lunar" }
 -- Defensives, by spell. A known talent in "longer" adds its seconds.
 local DEFENSES = {
-	[22812] = { kind = "bark", seconds = 8, color = { 0.25, 0.95, 0.75 }, longer = { [327993] = 4, [393611] = 2 } }, -- Barkskin
-	[61336] = { kind = "claws", seconds = 6, color = { 1, 0.10, 0.12 } }, -- Survival Instincts
+	[22812] = { kind = "bark", seconds = 8, color = { 0.95, 0.60, 0.32 }, longer = { [327993] = 4, [393611] = 2 } }, -- Barkskin
+	[61336] = { kind = "chain", seconds = 6, color = { 1, 0.25, 0.15 } }, -- Survival Instincts
 	[22842] = { kind = "regen", seconds = 3, color = { 0.45, 1, 0.30 } }, -- Frenzied Regeneration
 }
 local GOLD, ICE = { 1, 0.74, 0.22 }, { 0.45, 0.75, 1 }
@@ -53,23 +53,21 @@ local showFlames, showFlamesBack = Animate(flames, 360, 9, 0.55, 0.45), Animate(
 local showRim = Animate(rim, 360, 20, 0.45, 0.6)
 local showSun, showMoon = Animate(sun, -360, 24, 0.7, 0.9), Animate(moon, 360, 60, 0.6, 1.2)
 
--- Each defensive has its own place, so they can all show with the flames: claws
--- outside the rim, bark plates inside it and swirls around the hub. They are
+-- Each defensive has its own place, so they can all show with the flames: a
+-- chain around the rim, tree bark inside it and swirls around the hub. They are
 -- solid, not added light, to stay visible over bright pictures and flames.
 local showDefense = {}
 local function NewDefense(kind, layer, sublevel, size, ...)
 	local texture = ns.NewGlow(kind, layer, sublevel, size)
 	texture:SetBlendMode("BLEND")
-	for _, defense in pairs(DEFENSES) do
-		if defense.kind == kind then texture:SetVertexColor(unpack(defense.color)) end
-	end
 	showDefense[kind] = Animate(texture, ...)
+	return texture
 end
-NewDefense("claws", "BACKGROUND", -4, R * 2.6, -360, 24, 0.9, 0.8)
+NewDefense("chain", "BACKGROUND", -4, R * 2.6, -360, 20, 1, 1)
 NewDefense("bark", "ARTWORK", 4, 2 * R / 0.9, 360, 40, 1, 1)
-NewDefense("regen", "ARTWORK", 4, 2 * R / 0.9, -360, 2.5, 1, 0.4)
+NewDefense("regen", "ARTWORK", 4, 2 * R / 0.9, -360, 2.5, 1, 0.4):SetVertexColor(0.45, 1, 0.30)
 
-local state = {} -- burst, eclipse, bark, claws and regen, each { ends, value, timer }
+local state = {} -- burst, eclipse, bark, chain and regen, each { ends, value, timer }
 
 local function Draw()
 	local burst = ShiftwheelDB.burstGlow and state.burst

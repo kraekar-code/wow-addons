@@ -132,6 +132,30 @@ def polar_noise(rng, rings, spokes, rr, th):
     return (g[i, j] * (1 - h) + g[i, j2] * h) * (1 - f) + (g[i2, j] * (1 - h) + g[i2, j2] * h) * f
 
 
+def picture_ring(name, center, source, band, rim, gap, gamma=1):
+    """Bends the ring in art/NAME_ring.jpg to another band. Black around it becomes transparent.
+
+    source is the ring's radii in the picture, band its radii on the wheel, where
+    the rim is 1, and rim where that falls in the texture. gap is the widest dark
+    line, in pixels, that stays solid. A gamma under 1 brightens the picture.
+    """
+    image = Image.open(f"{art_dir}/{name}_ring.jpg").convert("RGB")
+    lit = image.convert("L").point(lambda v: 255 if v > 11 else 0)
+    solid = lit.filter(ImageFilter.MaxFilter(gap)).filter(ImageFilter.MinFilter(gap - 4))
+    pixels = np.dstack([np.asarray(image), np.asarray(solid.filter(ImageFilter.GaussianBlur(1)))]).astype(float)
+    u = r / (N / 2) / rim
+    far = source[0] + (u - band[0]) / (band[1] - band[0]) * (source[1] - source[0])
+    sx = np.clip(center[0] + far * x / r, 0, 1022)
+    sy = np.clip(center[1] + far * y / r, 0, 1022)
+    i, j = sy.astype(int), sx.astype(int)
+    f, h = (sy - i)[..., None], (sx - j)[..., None]
+    out = (pixels[i, j] * (1 - h) + pixels[i, j + 1] * h) * (1 - f) + (pixels[i + 1, j] * (1 - h) + pixels[i + 1, j + 1] * h) * f
+    margin = 0.035
+    out[..., :3] = 255 * (out[..., :3] / 255) ** gamma
+    out[..., 3] *= (u > band[0] - margin) & (u < band[1] + margin) & (r < N / 2)
+    Image.fromarray(out.round().astype("uint8"), "RGBA").resize((SIZE, SIZE), Image.LANCZOS).save(f"{out_dir}/{name}.tga")
+
+
 def glow_textures():
     """Light effects, tinted and added to the screen in the game."""
     rng = np.random.default_rng(4)
@@ -160,27 +184,10 @@ def glow_textures():
     # Arrow of the options window, pointing up.
     save_glow("arrow", smooth((np.minimum(0.62 - y / (N / 2), (y / (N / 2) + 0.62) * 0.55 - np.abs(x / (N / 2)) * 0.9)) * 30), 32)
     # Defensives each have their own band, so they can show together and with the flames.
-    # Barkskin: two rows of staggered bark plates, just inside the rim at 0.9.
+    # Barkskin goes just inside the rim, Survival Instincts around it.
+    picture_ring("bark", (506, 510), (341, 497), (0.79, 0.99), 0.9, 15)
+    picture_ring("chain", (512, 510), (352, 507), (0.985, 1.27), 1 / 1.3, 9, 0.75)
     u = q / 0.9
-    band = smooth((u - 0.79) * 260) * smooth((0.995 - u) * 260)
-    plates = 0.10 * np.ones_like(u)  # dark joints
-    for low, high, shift in ((0.80, 0.885, 0), (0.895, 0.985, 0.5)):
-        cell = (th * 22 + shift) % 1
-        side = np.minimum(cell, 1 - cell) * 2 * np.pi * u / 22
-        edge = np.minimum(side - 0.006, np.minimum(u - low, high - u))
-        grain = polar_noise(rng, 9, 260, u, th + 0.004 * np.sin(u * 60))
-        plates = plates + smooth(edge * 220) * (0.35 * np.exp(-np.maximum(edge, 0) / 0.008) + 0.38 + 0.45 * smooth((grain - 0.5) * 4))
-    save_glow("bark", band, light=plates)
-    # Survival Instincts: claws that point out of the rim, which is at 1 / 1.3 here.
-    v = q * 1.3
-    along = np.clip((v - 0.99) / 0.22, 0, 1)
-    cell = (th * 20 + 0.6 * along ** 1.6) % 1 - 0.5
-    edge = (0.42 * (1 - along) ** 0.8 - np.abs(cell)) * 2 * np.pi * v / 20
-    claws = smooth(edge * 260) * smooth((v - 0.99) * 220) * (along < 1)
-    # Dark outline, bright edge, deeper middle.
-    shade = 0.12 + 0.88 * smooth((edge - 0.007) * 260) * (0.62 + 0.38 * np.exp(-np.maximum(edge - 0.012, 0) / 0.012))
-    band = np.exp(-(((v - 0.995) / 0.012) ** 2))
-    save_glow("claws", np.maximum(claws, smooth((band - 0.4) * 4)), light=np.maximum(shade, band))
     # Frenzied Regeneration: three soft arms that flow out of the hub.
     arm = (th * 3 + 0.75 * np.log(np.maximum(u, 0.05))) % 1 - 0.5
     flow = np.exp(-((arm / 0.21) ** 2))
