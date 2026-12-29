@@ -8,6 +8,7 @@ ns.L = {
 	dock = "Position", dock_TIP = "Stick the wheel to a screen edge, or let it float with a torn edge. In Edit Mode, drop it near an edge to stick it there.",
 	facing = "Floating wheel opens to the", facing_TIP = "Only used when the wheel floats.",
 	wheelScale = "Wheel size",
+	minimapShown = "Minimap button", MINIMAP_HINT = "Left click: options. Right click: move the wheel and the bars. Drag: move this button.",
 	EFFECTS = "Effects",
 	spinEffects = "Spin effects", spinEffects_TIP = "Streaks of light, flash and shockwave when you shift.",
 	burstGlow = "Burst glow", burstGlow_TIP = "Flames around the wheel during Berserk, Celestial Alignment, Incarnation and Convoke the Spirits.",

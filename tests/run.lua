@@ -64,6 +64,13 @@ local function Load(class, db)
 
 	env.UIParent = Widget("UIParent")
 	env.UIParent.width, env.UIParent.height = 1600, 900
+	env.Minimap = Widget("Minimap")
+	env.Minimap.width = 200
+	function env.Minimap:GetEffectiveScale() return 0.5 end
+	env.Minimap.center = { 1500, 800 }
+	env.GetCursorPosition = function() return unpack(W.cursor) end
+	local function nothing() end
+	env.GameTooltip = { SetOwner = nothing, SetText = nothing, AddLine = nothing, Show = nothing, Hide = nothing }
 	env.CreateFrame = function(kind, name) local f = Widget(kind); if name then env[name] = f end; return f end
 	env.UnitClass = function() return class, class end
 	env.AbbreviateNumbers = function(v) return Secret(tostring(W.reveal(v))) end
@@ -124,7 +131,7 @@ local function Load(class, db)
 
 	env.ShiftwheelDB = db
 	local ns = {}
-	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Movers", "Options", "Events" }) do
+	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Movers", "Options", "Minimap", "Events" }) do
 		local chunk = assert(loadfile("Shiftwheel/" .. file .. ".lua"))
 		setfenv(chunk, env)
 		chunk("Shiftwheel", ns)
@@ -344,17 +351,17 @@ test("only the active bar is lit, in all three styles", function()
 			Shift(W, cases[i][1])
 			for key, row in pairs(W.rows) do
 				local active = key == cases[i][2]
-				check((row.frame.level > 2) == active and (row.halo.alpha > 0) == (active and style ~= "flat"), key .. " outline")
+				check((row.frame.level > 2) == active and not row.halo, key .. " outline")
 				if row.bar then
 					local c = row.color
-					local k = active and 1 or 0.4
+					local k = active and 1 or 0.55
 					check(row.bar.texture:find(texture) and math.abs(row.bar.tint - (c[1] + c[2] + c[3]) * k) < 0.001, key .. " tint in " .. style)
 				end
 			end
 		end
 	end
 	W.set("inactive", 1)
-	check(math.abs(W.rows.RAGE.bar.tint - 1.65) < 0.001, "no dimming at 100%")
+	check(math.abs(W.rows.RAGE.bar.tint - 1.22) < 0.001, "no dimming at 100%")
 end)
 test("bars follow the chosen order", function()
 	local W = Start()
@@ -369,6 +376,24 @@ test("0.3.0 settings get the new bar sizes and keep the rest", function()
 	local W = Start({ barWidth = 130, barHeight = 9, spacing = 4, barsX = 50, RAGE = false })
 	check(W.db.barWidth == 180 and W.db.barHeight == 14 and W.db.spacing == 0, "sizes")
 	check(W.db.barsX == 50 and W.db.RAGE == false, "kept")
+end)
+test("the minimap button opens the options, moves things and slides around", function()
+	local W = Start()
+	local button = W.env.ShiftwheelMinimapButton
+	button.scripts.OnClick(button, "LeftButton"); check(W.opened == 7, "options")
+	button.scripts.OnClick(button, "RightButton"); check(W.movers[1].shown, "move on")
+	button.scripts.OnClick(button, "RightButton"); check(not W.movers[1].shown, "move off")
+	button.scripts.OnEnter(button); button.scripts.OnDragStart(button)
+	W.cursor = { 750, 300 }; button.scripts.OnUpdate(button); button.scripts.OnDragStop(button)
+	check(W.db.minimapAngle == -90 and math.abs(button.point[4]) < 0.01 and button.point[5] == -106, "slides")
+	check(not button.scripts.OnUpdate, "stops following")
+	W.set("minimapShown", false); check(not button.shown, "hidden")
+	W.cmd("reset"); check(button.shown and W.db.minimapAngle == 150, "reset")
+end)
+test("0.6.0 dimming moves to the new default, a chosen one stays", function()
+	check(Start({ version = 4, inactive = 0.4 }).db.inactive == 0.55, "default")
+	local db = Start({ version = 4, inactive = 0.3, barWidth = 200 }).db
+	check(db.inactive == 0.3 and db.barWidth == 200, "chosen")
 end)
 test("commands, reset and combat", function()
 	local W = Start()
@@ -387,7 +412,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "halo", "flames", "ring", "streaks", "sun", "moon" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")

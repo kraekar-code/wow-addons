@@ -20,6 +20,7 @@ function Shiftwheel_OnAddonCompartmentClick()
 end
 
 if not ns.active then return end
+ns.OpenOptions = OpenOptions
 
 -- Changes a setting and keeps the options panel in step.
 function ns.Set(key, value)
@@ -69,6 +70,9 @@ function ns.CreateOptions()
 	Dropdown("dock", { "left", "right", "top", "bottom", "float" })
 	Dropdown("facing", { "left", "right", "top", "bottom" }, "face_")
 	Slider("wheelScale", 0.5, 2, 0.05, "%.0f%%", 100)
+
+	apply = function() ns.PlaceMinimapButton() end
+	Checkbox("minimapShown")
 
 	apply = function() ns.DrawBurst() end
 	Header(L.EFFECTS)
@@ -121,6 +125,7 @@ local commands = {
 		end
 		ns.ApplyWheel()
 		ns.ApplyBars()
+		ns.PlaceMinimapButton()
 		Print(L.RESET)
 	end,
 	options = OpenOptions,

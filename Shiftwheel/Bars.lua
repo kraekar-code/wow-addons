@@ -1,14 +1,12 @@
 local _, ns = ...
 if not ns.active then return end
 
--- bg is the brightness of the empty part, glow the strength of the halo around
--- the active bar.
+-- bg is the brightness of the empty part.
 local STYLES = {
-	gloss = { texture = ns.MEDIA .. "bar_gloss", bg = 0.16, glow = 0.7 },
-	flat = { texture = "Interface\\Buttons\\WHITE8X8", bg = 0.16, glow = 0 },
-	neon = { texture = ns.MEDIA .. "bar_neon", bg = 0.05, glow = 1 },
+	gloss = { texture = ns.MEDIA .. "bar_gloss", bg = 0.16 },
+	flat = { texture = "Interface\\Buttons\\WHITE8X8", bg = 0.16 },
+	neon = { texture = ns.MEDIA .. "bar_neon", bg = 0.05 },
 }
-local HALO = 8 -- width of the halo in media/halo.tga
 local Power = Enum.PowerType
 local EASE = Enum.StatusBarInterpolation.ExponentialEaseOut
 local INSTANT = Enum.StatusBarInterpolation.Immediate
@@ -17,12 +15,12 @@ local BORDER = 1
 
 -- token is what UNIT_POWER_FREQUENT sends.
 local ROWS = {
-	{ key = "HEALTH", token = "HEALTH", color = { 0.26, 0.77, 0.39 }, percent = true },
-	{ key = "MANA", token = "MANA", power = Power.Mana, color = { 0.35, 0.66, 1 }, percent = true },
-	{ key = "RAGE", token = "RAGE", power = Power.Rage, color = { 1, 0.35, 0.30 } },
-	{ key = "ENERGY", token = "ENERGY", power = Power.Energy, color = { 1, 0.82, 0.25 } },
-	{ key = "COMBO", token = "COMBO_POINTS", power = Power.ComboPoints, color = { 1, 0.60, 0.24 }, points = {} },
-	{ key = "ASTRAL", token = "LUNAR_POWER", power = Power.LunarPower, color = { 0.71, 0.55, 1 } },
+	{ key = "HEALTH", token = "HEALTH", color = { 0.08, 0.90, 0.22 }, percent = true },
+	{ key = "MANA", token = "MANA", power = Power.Mana, color = { 0.05, 0.48, 1 }, percent = true },
+	{ key = "RAGE", token = "RAGE", power = Power.Rage, color = { 1, 0.10, 0.12 } },
+	{ key = "ENERGY", token = "ENERGY", power = Power.Energy, color = { 1, 0.84, 0 } },
+	{ key = "COMBO", token = "COMBO_POINTS", power = Power.ComboPoints, color = { 1, 0.45, 0 }, points = {} },
+	{ key = "ASTRAL", token = "LUNAR_POWER", power = Power.LunarPower, color = { 0.62, 0.25, 1 } },
 }
 local rowByToken, rowByKey = {}, {}
 
@@ -46,13 +44,6 @@ for _, row in ipairs(ROWS) do
 	row.frame = CreateFrame("Frame", nil, bars)
 	row.border = row.frame:CreateTexture(nil, "BORDER")
 	row.border:SetAllPoints()
-	row.halo = row.frame:CreateTexture(nil, "BACKGROUND")
-	row.halo:SetTexture(ns.MEDIA .. "halo")
-	row.halo:SetTextureSliceMargins(12, 12, 12, 12)
-	row.halo:SetBlendMode("ADD")
-	row.halo:SetVertexColor(unpack(row.color))
-	row.halo:SetPoint("TOPLEFT", -HALO, HALO)
-	row.halo:SetPoint("BOTTOMRIGHT", HALO, -HALO)
 	if row.points then
 		for i = 1, COMBO_POINTS do
 			-- A one-point bar per combo point also works when the value is secret.
@@ -129,7 +120,7 @@ local function Tint(bar, bright)
 	bar.bg:SetColorTexture(r * k, g * k, b * k, 0.92)
 end
 
--- The active bar gets a light outline and a halo, drawn over its neighbors.
+-- The active bar gets a thin light outline, drawn over the borders of its neighbors.
 local function SetLit(row, active)
 	local r, g, b = 0, 0, 0
 	if active then
@@ -137,7 +128,6 @@ local function SetLit(row, active)
 		r, g, b = (r + 1) / 2, (g + 1) / 2, (b + 1) / 2
 	end
 	row.border:SetColorTexture(r, g, b, 1)
-	row.halo:SetAlpha(active and STYLES[ShiftwheelDB.barStyle].glow or 0)
 	row.frame:SetFrameLevel(bars:GetFrameLevel() + (active and 5 or 1))
 end
 

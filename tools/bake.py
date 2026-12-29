@@ -164,17 +164,10 @@ if __name__ == "__main__":
     t = np.linspace(0, 1, 32)[:, None] * np.ones((1, 32))
     edge = np.minimum(t, 1 - t)
     for name, light in {
-        "gloss": np.where(t < 0.45, 1 - t * 0.35, 0.80 - (t - 0.45) * 0.45),
+        "gloss": np.where(t < 0.45, 1 - t * 0.12, 0.84 - (t - 0.45) * 0.22),
         "neon": np.where(edge < 0.09, 1, 0.20 + 0.55 * np.exp(-(edge - 0.09) / 0.12)),
     }.items():
         gray = Image.fromarray((light * 255).round().astype("uint8"))
         Image.merge("RGB", (gray, gray, gray)).convert("RGBA").save(f"{out_dir}/bar_{name}.tga")
     glow_textures()
-    # Halo of the active bar: 8 pixels of falloff around an empty middle.
-    p = np.abs(np.arange(64) - 31.5) - 24
-    q = np.hypot(np.maximum(p, 0)[:, None], np.maximum(p, 0)[None, :])
-    halo = np.clip(1 - q / 8, 0, 1) ** 2 * (np.maximum(p[:, None], p[None, :]) > 0)
-    a = Image.fromarray((halo * 255).round().astype("uint8"))
-    white = Image.new("L", a.size, 255)
-    Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/halo.tga")
     Image.open(f"{art_dir}/moonkin.jpg").convert("RGBA").resize((64, 64), Image.LANCZOS).save(f"{out_dir}/icon.tga")

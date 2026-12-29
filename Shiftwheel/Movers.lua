@@ -72,6 +72,7 @@ function ns.PlaceMovers()
 end
 
 function ns.SetMoving(on)
+	ns.moving = on
 	ns.PlaceMovers()
 	for _, mover in ipairs(movers) do mover:SetShown(on) end
 end

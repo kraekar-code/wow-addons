@@ -9,15 +9,19 @@ function handlers.ADDON_LOADED(name)
 	if name ~= addonName then return end
 	frame:UnregisterEvent("ADDON_LOADED")
 	ShiftwheelDB = ShiftwheelDB or {}
-	if ShiftwheelDB.version ~= 4 then
+	local version = ShiftwheelDB.version or 0
+	if version < 4 then
 		-- The bars were redesigned in 0.4.0: start again from their new sizes.
 		for _, key in ipairs({ "barWidth", "barHeight", "spacing" }) do ShiftwheelDB[key] = nil end
-		ShiftwheelDB.version = 4
 	end
+	-- 0.7.0 made inactive bars brighter by default.
+	if version < 5 and ShiftwheelDB.inactive == 0.4 then ShiftwheelDB.inactive = nil end
+	ShiftwheelDB.version = 5
 	for key, value in pairs(ns.defaults) do
 		if ShiftwheelDB[key] == nil then ShiftwheelDB[key] = value end
 	end
 	ns.CreateOptions()
+	ns.PlaceMinimapButton()
 end
 
 local ticker
