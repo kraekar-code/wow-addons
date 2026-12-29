@@ -25,6 +25,8 @@ end
 local blurred = DiscTexture("BACKGROUND")
 local sharp = {}
 for i in ipairs(FORMS) do sharp[i] = DiscTexture("ARTWORK") end
+local extra = {}
+for name in pairs(ns.VARIANTS) do extra[name] = DiscTexture("ARTWORK") end
 local highlight = DiscTexture("OVERLAY")
 
 local torn = wheel:CreateMaskTexture()
@@ -32,17 +34,22 @@ torn:SetAllPoints()
 local masked = false
 
 local rotation, spinFrom, spinTo, spinElapsed = 0, 0, 0, 0
+local current -- name of the variant shown, or nil
 local direction = 1 -- -1 on the right side, where the art is mirrored
+
+local function DrawPortion(portion, slot, wanted)
+	local offset = math.abs(((slot - 1) * STEP - rotation + math.pi) % TURN - math.pi)
+	local alpha = wanted and math.max(0, 1 - offset / (STEP * 0.55)) or 0
+	portion:SetShown(alpha > 0)
+	portion:SetAlpha(alpha)
+	portion:SetRotation(rotation * direction)
+end
 
 local function DrawWheel()
 	blurred:SetRotation(rotation * direction)
-	for i, portion in ipairs(sharp) do
-		local offset = math.abs(((i - 1) * STEP - rotation + math.pi) % TURN - math.pi)
-		local alpha = math.max(0, 1 - offset / (STEP * 0.55))
-		portion:SetShown(alpha > 0)
-		portion:SetAlpha(alpha)
-		portion:SetRotation(rotation * direction)
-	end
+	local replaced = current and ns.VARIANTS[current].slot
+	for i, portion in ipairs(sharp) do DrawPortion(portion, i, i ~= replaced) end
+	for name, portion in pairs(extra) do DrawPortion(portion, ns.VARIANTS[name].slot, name == current) end
 end
 
 -- Runs only while the wheel is turning, then removes itself.
@@ -57,8 +64,10 @@ local function Spin(self, elapsed)
 	DrawWheel()
 end
 
-function ns.SetWheelForm(index, instant)
-	highlight:SetVertexColor(unpack(FORMS[index].color))
+-- A variant swaps the picture in place: the wheel only turns if the slot changes.
+function ns.SetWheelForm(index, variant, instant)
+	current = variant
+	highlight:SetVertexColor(unpack((ns.VARIANTS[variant] or FORMS[index]).color))
 	local delta = ((index - 1) * STEP - rotation + math.pi) % TURN - math.pi
 	spinFrom, spinTo, spinElapsed = rotation, rotation + delta, instant and SPIN_TIME or 0
 	wheel:SetScript("OnUpdate", Spin)
@@ -71,6 +80,7 @@ local function SetMasked(on)
 	local method = on and "AddMaskTexture" or "RemoveMaskTexture"
 	blurred[method](blurred, torn)
 	for _, portion in ipairs(sharp) do portion[method](portion, torn) end
+	for _, portion in pairs(extra) do portion[method](portion, torn) end
 end
 
 local ANCHORS = { left = "LEFT", right = "RIGHT", top = "TOP", bottom = "BOTTOM" }
@@ -90,6 +100,7 @@ function ns.ApplyWheel()
 		highlight:SetTexture(MEDIA .. "frame_" .. side)
 		torn:SetTexture(MEDIA .. "torn_" .. side, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		for i, form in ipairs(FORMS) do sharp[i]:SetTexture(MEDIA .. form.art .. "_" .. side) end
+		for name, portion in pairs(extra) do portion:SetTexture(MEDIA .. name .. "_" .. side) end
 		DrawWheel()
 	end
 	SetMasked(db.dock == "float")

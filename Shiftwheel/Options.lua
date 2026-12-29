@@ -1,5 +1,6 @@
 local _, ns = ...
 local L = ns.L
+local BARS = { "HEALTH", "MANA", "ASTRAL", "RAGE", "ENERGY", "COMBO" }
 local category
 local settings = {}
 
@@ -51,12 +52,12 @@ function ns.CreateOptions()
 		end)
 		Settings.CreateSlider(category, Register(key), options, L[key .. "_TIP"])
 	end
-	local function Dropdown(key, values, prefix)
-		Settings.CreateDropdown(category, Register(key), function()
+	local function Dropdown(key, values, prefix, name, tip)
+		Settings.CreateDropdown(category, Register(key, name), function()
 			local container = Settings.CreateControlTextContainer()
 			for _, v in ipairs(values) do container:Add(v, L[(prefix or "") .. v]) end
 			return container:GetData()
-		end, L[key .. "_TIP"])
+		end, tip or L[key .. "_TIP"])
 	end
 
 	apply = function()
@@ -72,14 +73,34 @@ function ns.CreateOptions()
 	apply = function() ns.ApplyBars() end
 	Header(L.BARS)
 	Checkbox("barsShown")
-	Checkbox("formShown")
-	Checkbox("namesShown")
 	Dropdown("values", { "auto", "number", "percent", "both", "none" })
 	Slider("barsScale", 0.5, 2, 0.05, "%.0f%%", 100)
 	Slider("barWidth", 60, 300, 5, "%.0f", 1)
-	Slider("barHeight", 4, 20, 1, "%.0f", 1)
+	Slider("barHeight", 4, 40, 1, "%.0f", 1)
+	Slider("activeHeight", 4, 40, 1, "%.0f", 1)
 	Slider("spacing", 0, 30, 1, "%.0f", 1)
-	for _, row in ipairs(ns.ROWS) do Checkbox(row.key, L.SHOW:format(L[row.key]:lower())) end
+	for _, key in ipairs(BARS) do Checkbox(key, L.SHOW:format(L[key]:lower())) end
+
+	-- Picking a bar that is already in another place swaps the two.
+	Header(L.ORDER)
+	local order = {}
+	for i in ipairs(BARS) do order[i] = ShiftwheelDB["order" .. i] end
+	apply = function()
+		for i in ipairs(BARS) do
+			local old, new = order[i], ShiftwheelDB["order" .. i]
+			if old ~= new then
+				order[i] = new
+				for j in ipairs(BARS) do
+					if j ~= i and order[j] == new then
+						order[j] = old
+						ns.Set("order" .. j, old)
+					end
+				end
+			end
+		end
+		ns.ApplyBars()
+	end
+	for i in ipairs(BARS) do Dropdown("order" .. i, BARS, nil, L.SLOT:format(i), L.SLOT_TIP) end
 	Settings.RegisterAddOnCategory(category)
 end
 

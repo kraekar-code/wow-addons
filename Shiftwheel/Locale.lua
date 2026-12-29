@@ -1,7 +1,6 @@
 local _, ns = ...
 
 ns.L = {
-	HUMAN = "Human", BEAR = "Bear", CAT = "Cat", MOONKIN = "Moonkin", TRAVEL = "Travel",
 	HEALTH = "Health", MANA = "Mana", RAGE = "Rage", ENERGY = "Energy", COMBO = "Combo", ASTRAL = "Astral",
 
 	WHEEL = "Wheel", BARS = "Bars",
@@ -10,12 +9,10 @@ ns.L = {
 	facing = "Floating wheel opens to the", facing_TIP = "Only used when the wheel floats.",
 	wheelScale = "Wheel size",
 	barsShown = "Show the bars",
-	formShown = "Show the form name",
-	namesShown = "Show the resource names",
 	values = "Amounts", values_TIP = "Automatic shows percent for health and mana, and numbers for the rest.",
 	barsScale = "Overall size",
-	barWidth = "Bar width", barHeight = "Bar thickness", spacing = "Space between bars",
-	SHOW = "Show %s",
+	barWidth = "Bar width", barHeight = "Bar thickness", activeHeight = "Active bar thickness", spacing = "Space between bars",
+	SHOW = "Show %s", ORDER = "Order of the bars", SLOT = "Bar %d", SLOT_TIP = "The two bars swap places.",
 	left = "Left edge", right = "Right edge", top = "Top edge", bottom = "Bottom edge", float = "Floating",
 	face_left = "Right", face_right = "Left", face_top = "Bottom", face_bottom = "Top",
 	auto = "Automatic", number = "Numbers", percent = "Percent", both = "Numbers and percent", none = "Hidden",

@@ -1,6 +1,6 @@
 """Bake the Shiftwheel textures: python3 tools/bake.py ART_DIR OUT_DIR
 
-ART_DIR holds square pictures named human, bear, cat, moonkin and travel (.jpg).
+ART_DIR holds square pictures named after the forms below (.jpg).
 Every texture is a full disc, so the game only has to rotate it around its center.
 There is one set for each side of the screen, so the active picture is always upright.
 """
@@ -15,12 +15,15 @@ N = SIZE * SS
 R = N / 2 - 4
 HUB = R * 0.17
 FORMS = ["human", "bear", "cat", "moonkin", "travel"]
+# Pictures that replace a form in its own portion.
+VARIANTS = {"tree": "human", "aquatic": "travel", "flight": "travel"}
 # Direction of the active portion, in degrees, for each side of the screen.
 SIDES = {"left": 0, "right": 180, "top": -90, "bottom": 90}
 # Point of each picture to center in its portion, and picture size in disc radii.
 FOCUS = {
     "human": (0.60, 0.40, 1.50), "bear": (0.60, 0.42, 1.45), "cat": (0.63, 0.45, 1.45),
     "moonkin": (0.50, 0.44, 1.50), "travel": (0.57, 0.42, 1.55),
+    "tree": (0.50, 0.44, 1.50), "aquatic": (0.55, 0.42, 1.50), "flight": (0.57, 0.42, 1.50),
 }
 GOLD = np.array([201, 170, 113]) / 255
 
@@ -95,7 +98,8 @@ def bake(side):
         pic = place(form, base, turn, True)
         gray = pic.mean(2, keepdims=True)
         rgb = rgb * (1 - m) + (pic * 0.6 + gray * 0.4) * 0.6 * m
-        save(f"{form}_{side}", place(form, base, turn, False), smooth(d - 3))
+        for name in [form] + [v for v, of in VARIANTS.items() if of == form]:
+            save(f"{name}_{side}", place(name, base, turn, False), smooth(d - 3))
     for radius, width in ((R - 3, 3.5), (HUB, 3)):
         k = smooth(width - np.abs(r - radius))[..., None]
         rgb = rgb * (1 - k) + GOLD * k
@@ -111,7 +115,9 @@ def bake(side):
 if __name__ == "__main__":
     with Pool(4) as pool:
         pool.map(bake, SIDES)
-    dot = Image.fromarray((smooth(N / 2 - 8 - r) * 255).astype("uint8")).resize((64, 64), Image.LANCZOS)
-    white = Image.new("L", (64, 64), 255)
-    Image.merge("RGBA", (white, white, white, dot)).save(f"{out_dir}/dot.tga")
+    # Bar texture: light from above, tinted in the game.
+    t = np.linspace(0, 1, 32)[:, None] * np.ones((1, 32))
+    gloss = np.where(t < 0.45, 1 - t * 0.35, 0.80 - (t - 0.45) * 0.45)
+    gray = Image.fromarray((gloss * 255).round().astype("uint8"))
+    Image.merge("RGB", (gray, gray, gray)).convert("RGBA").save(f"{out_dir}/bar.tga")
     Image.open(f"{art_dir}/moonkin.jpg").convert("RGBA").resize((64, 64), Image.LANCZOS).save(f"{out_dir}/icon.tga")

@@ -1,14 +1,12 @@
 local _, ns = ...
 if not ns.active then return end
 
-local L = ns.L
-local DOT, WHITE = ns.MEDIA .. "dot", "Interface\\Buttons\\WHITE8X8"
+local BAR = ns.MEDIA .. "bar"
 local Power = Enum.PowerType
 local EASE = Enum.StatusBarInterpolation.ExponentialEaseOut
 local INSTANT = Enum.StatusBarInterpolation.Immediate
-local NAME_WIDTH, TITLE_HEIGHT = 56, 28
-local VALUE_WIDTH = { auto = 48, number = 56, percent = 48, both = 100, none = 0 }
 local COMBO_POINTS = 5
+local BORDER = 1
 
 -- token is what UNIT_POWER_FREQUENT sends.
 local ROWS = {
@@ -16,11 +14,10 @@ local ROWS = {
 	{ key = "MANA", token = "MANA", power = Power.Mana, color = { 0.35, 0.66, 1 }, percent = true },
 	{ key = "RAGE", token = "RAGE", power = Power.Rage, color = { 1, 0.35, 0.30 } },
 	{ key = "ENERGY", token = "ENERGY", power = Power.Energy, color = { 1, 0.82, 0.25 } },
-	{ key = "COMBO", token = "COMBO_POINTS", power = Power.ComboPoints, color = { 1, 0.60, 0.24 }, dots = {} },
+	{ key = "COMBO", token = "COMBO_POINTS", power = Power.ComboPoints, color = { 1, 0.60, 0.24 }, points = {} },
 	{ key = "ASTRAL", token = "LUNAR_POWER", power = Power.LunarPower, color = { 0.71, 0.55, 1 } },
 }
-ns.ROWS = ROWS
-local rowByToken = {}
+local rowByToken, rowByKey = {}, {}
 
 local bars = CreateFrame("Frame", "ShiftwheelBars", UIParent)
 bars:SetSize(1, 1)
@@ -28,46 +25,36 @@ bars:SetPoint("CENTER")
 bars:SetMovable(true)
 ns.bars = bars
 
-local function Text(parent, font)
-	local fs = parent:CreateFontString(nil, "OVERLAY", font)
-	fs:SetShadowOffset(1, -1)
-	return fs
-end
-
-local title = Text(bars, "GameFontNormalLarge")
-title:SetPoint("TOPLEFT")
-do
-	local font = title:GetFont()
-	title:SetFont(font, 20, "OUTLINE")
-end
-
-local function CreateBar(parent, file, color)
+local function CreateBar(parent, color)
 	local bar = CreateFrame("StatusBar", nil, parent)
-	bar:SetStatusBarTexture(file)
-	bar:SetStatusBarColor(unpack(color))
+	bar:SetStatusBarTexture(BAR)
+	bar.color = color
 	bar.bg = bar:CreateTexture(nil, "BACKGROUND")
-	bar.bg:SetTexture(file)
 	bar.bg:SetAllPoints()
-	bar.bg:SetVertexColor(0, 0, 0, 0.7)
+	bar.bg:SetColorTexture(color[1] * 0.16, color[2] * 0.16, color[3] * 0.16, 0.92)
 	return bar
 end
 
 for _, row in ipairs(ROWS) do
-	rowByToken[row.token] = row
+	rowByToken[row.token], rowByKey[row.key] = row, row
+	-- The row is black and one unit larger than its bar, which draws the border.
 	row.frame = CreateFrame("Frame", nil, bars)
-	row.name = Text(row.frame, "GameFontHighlight")
-	row.name:SetPoint("LEFT")
-	row.name:SetText(L[row.key])
-	if row.dots then
+	local border = row.frame:CreateTexture(nil, "BACKGROUND")
+	border:SetAllPoints()
+	border:SetColorTexture(0, 0, 0, 1)
+	if row.points then
 		for i = 1, COMBO_POINTS do
-			-- A one-point bar per dot also works when the value is secret.
-			row.dots[i] = CreateBar(row.frame, DOT, row.color)
-			row.dots[i]:SetMinMaxValues(i - 1, i)
+			-- A one-point bar per combo point also works when the value is secret.
+			row.points[i] = CreateBar(row.frame, row.color)
+			row.points[i]:SetMinMaxValues(i - 1, i)
 		end
 	else
-		row.bar = CreateBar(row.frame, WHITE, row.color)
-		row.value = Text(row.frame, "GameFontHighlight")
-		row.value:SetPoint("RIGHT")
+		row.bar = CreateBar(row.frame, row.color)
+		row.bar:SetPoint("TOPLEFT", BORDER, -BORDER)
+		row.bar:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
+		row.value = row.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		row.value:SetPoint("CENTER")
+		row.font = row.value:GetFont()
 	end
 end
 
@@ -77,9 +64,9 @@ end
 local function UpdateRow(row, instant)
 	if row.hidden then return end
 	local power = row.power
-	if row.dots then
-		local points = UnitPower("player", power)
-		for _, dot in ipairs(row.dots) do dot:SetValue(points) end
+	if row.points then
+		local value = UnitPower("player", power)
+		for _, point in ipairs(row.points) do point:SetValue(value) end
 		return
 	end
 	local value, max
@@ -122,41 +109,54 @@ end
 
 local activePower
 
-local function StyleRows()
+local function Tint(bar, bright)
+	local k = bright and 1 or 0.62
+	bar:SetStatusBarColor(bar.color[1] * k, bar.color[2] * k, bar.color[3] * k)
+end
+
+-- Stacks the shown bars in the chosen order. Borders overlap, so with no
+-- spacing the bars touch and share one thin line.
+local function StackRows()
 	local db = ShiftwheelDB
-	local thin, thick = db.barHeight, db.barHeight * 2
-	local left = db.namesShown and NAME_WIDTH or 0
-	for _, row in ipairs(ROWS) do
-		local on = row.key == activePower or (row.key == "COMBO" and activePower == "ENERGY")
-		row.frame:SetAlpha((on or row.key == "HEALTH") and 1 or 0.65)
-		if row.dots then
-			local size = on and thick * 0.9 or thin * 1.3
-			for i, dot in ipairs(row.dots) do
-				dot:SetSize(size, size)
-				dot:ClearAllPoints()
-				dot:SetPoint("CENTER", row.frame, "LEFT", left + (i - 0.5) * thick * 1.15, 0)
+	local y = 0
+	for slot = 1, #ROWS do
+		local row = rowByKey[db["order" .. slot]]
+		row.frame:SetShown(not row.hidden)
+		if not row.hidden then
+			local active = row.key == activePower
+			local height = active and db.activeHeight or db.barHeight
+			row.frame:SetSize(db.barWidth + 2 * BORDER, height + 2 * BORDER)
+			row.frame:ClearAllPoints()
+			row.frame:SetPoint("TOPLEFT", 0, -y)
+			y = y + height + BORDER + db.spacing
+			if row.points then
+				local bright = activePower == "ENERGY"
+				local width = (db.barWidth - (COMBO_POINTS - 1) * BORDER) / COMBO_POINTS
+				for i, point in ipairs(row.points) do
+					point:SetSize(width, height)
+					point:ClearAllPoints()
+					point:SetPoint("LEFT", BORDER + (i - 1) * (width + BORDER), 0)
+					Tint(point, bright)
+				end
+			else
+				Tint(row.bar, active or row.key == "HEALTH")
+				row.value:SetFont(row.font, math.max(7, math.min(16, height * 0.8)), "OUTLINE")
+				row.value:SetAlpha(active and 1 or 0.85)
+				row.value:SetShown(db.values ~= "none")
 			end
-		else
-			row.bar:SetHeight(on and thick or thin)
 		end
 	end
 end
 
-function ns.SetBarsForm(form)
-	title:SetText(L[form.key])
-	title:SetTextColor(unpack(form.color))
-	activePower = form.power
-	StyleRows()
+function ns.SetBarsForm(power)
+	activePower = power
+	StackRows()
 end
 
 -- Applies every bar setting. Also called when the spec changes.
 function ns.ApplyBars()
 	local db = ShiftwheelDB
-	local left = db.namesShown and NAME_WIDTH or 0
-	local width = left + db.barWidth + VALUE_WIDTH[db.values]
-	local height = db.barHeight * 2 + db.spacing
-	local y = db.formShown and -TITLE_HEIGHT or 0
-	title:SetShown(db.formShown)
+	local shown = 0
 	for _, row in ipairs(ROWS) do
 		row.hidden = not db[row.key]
 		if row.key == "ASTRAL" and not row.hidden then
@@ -164,23 +164,12 @@ function ns.ApplyBars()
 			local max = UnitPowerMax("player", row.power)
 			row.hidden = not ns.IsSecret(max) and max == 0
 		end
-		row.frame:SetShown(not row.hidden)
-		if not row.hidden then
-			row.frame:SetSize(width, height)
-			row.frame:ClearAllPoints()
-			row.frame:SetPoint("TOPLEFT", 0, y)
-			y = y - height
-			row.name:SetShown(db.namesShown)
-			if row.bar then
-				row.bar:SetWidth(db.barWidth)
-				row.bar:ClearAllPoints()
-				row.bar:SetPoint("LEFT", left, 0)
-				row.value:SetShown(db.values ~= "none")
-			end
-		end
+		if not row.hidden then shown = shown + 1 end
 	end
-	bars:SetSize(width, math.max(-y, 20))
-	StyleRows()
+	StackRows()
+	-- Always leaves room for the taller active bar, so the size does not depend on the form.
+	local height = shown * (db.barHeight + BORDER + db.spacing) - db.spacing + BORDER
+	bars:SetSize(db.barWidth + 2 * BORDER, math.max(height + db.activeHeight - db.barHeight, 20))
 	ns.Place(bars, db.barsScale, "CENTER", db.barsX, db.barsY)
 	bars:SetShown(db.barsShown)
 	ns.UpdateBars(true)

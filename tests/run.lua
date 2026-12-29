@@ -24,7 +24,8 @@ local function Load(class, db)
 		function impl.CreateAnimationGroup() return Widget("AnimationGroup") end
 		function impl.CreateAnimation() return Widget("Animation") end
 		function impl.GetFont() return "font", 12, "" end
-		function impl.SetFont() return true end
+		function impl.SetFont(s, f, size) check(f and size > 0, "font"); s.fontSize = size; return true end
+		function impl.SetStatusBarColor(s, r, g, b) s.tint = r + g + b end
 		function impl.SetShown(s, v) s.shown = v end
 		function impl.SetAlpha(s, v) s.alpha = v end
 		function impl.SetScale(s, v) s.scale = v end
@@ -135,11 +136,12 @@ local function Start(db)
 	W.fire("PLAYER_ENTERING_WORLD")
 	local ns = W.ns
 	W.db, W.cmd, W.set = W.env.ShiftwheelDB, W.env.SlashCmdList.SHIFTWHEEL, ns.Set
-	W.title, W.wheel, W.bars = Up(ns.SetBarsForm, "title"), ns.wheel, ns.bars
+	W.wheel, W.bars = ns.wheel, ns.bars
 	local draw = Up(ns.ApplyWheel, "DrawWheel")
 	W.sharp, W.blurred = Up(draw, "sharp"), Up(draw, "blurred")
+	W.extra = Up(draw, "extra")
 	W.rows = {}
-	for _, row in ipairs(ns.ROWS) do W.rows[row.key] = row end
+	for _, row in ipairs(Up(ns.ApplyBars, "ROWS")) do W.rows[row.key] = row end
 	W.movers = Up(ns.SetMoving, "movers")
 	return W
 end
@@ -166,29 +168,41 @@ end
 local tests = {}
 local function test(name, f) tests[#tests + 1] = { name, f } end
 
-test("every form shows its name, is the only sharp one and lights its bar", function()
+test("every form is the only sharp one and lights its bar", function()
 	local W = Start()
 	local cases = { { 5, "Bear", 2, "RAGE" }, { 1, "Cat", 3, "ENERGY" }, { 31, "Moonkin", 4, "ASTRAL" },
 		{ 1, "Cat", 3, "ENERGY" }, { 35, "Moonkin", 4, "ASTRAL" }, { nil, "Human", 1, "MANA" },
-		{ 3, "Travel", 5, "MANA" }, { 4, "Travel", 5, "MANA" }, { 27, "Travel", 5, "MANA" }, { 36, "Human", 1, "MANA" } }
-	for i = 1, 10 do
+		{ 3, "Travel", 5, "MANA" }, { 36, "Human", 1, "MANA" } }
+	for i = 1, 8 do
 		local c = cases[i]
 		Shift(W, c[1])
-		check(W.title.text == c[2], "name " .. tostring(W.title.text))
 		check(math.abs(W.blurred.rotation - (c[3] - 1) * 2 * math.pi / 5) < 0.001, "wheel angle for " .. c[2])
 		for j, portion in ipairs(W.sharp) do
 			check(portion.shown == (j == c[3]), "sharp portion " .. j .. " in " .. c[2])
 		end
 		check(W.wheel.scripts.OnUpdate == nil, "animation still running")
 		for key, row in pairs(W.rows) do
-			if row.bar then check((row.bar.height == 18) == (key == c[4]), key .. " highlight in " .. c[2]) end
+			if row.bar then check((row.frame.height == 22) == (key == c[4]), key .. " highlight in " .. c[2]) end
 		end
 	end
 end)
-test("name changes before the wheel turns", function()
+test("tree, aquatic and flight swap the picture without turning the wheel", function()
+	local W = Start()
+	for _, c in ipairs({ { nil, 1 }, { 2, 1, "tree" }, { nil, 1 }, { 3, 5 }, { 4, 5, "aquatic" }, { 27, 5, "flight" }, { 29, 5, "flight" }, { 3, 5 }, { 1, 3 }, { 2, 1, "tree" } }) do
+		local before = W.blurred.rotation
+		local slot = W.ns.form
+		Shift(W, c[1])
+		if slot == c[2] then check(math.abs(W.blurred.rotation - before) < 1e-9, "wheel turned") end
+		for j, portion in ipairs(W.sharp) do check(portion.shown == (not c[3] and j == c[2]), "portion " .. j) end
+		for name, portion in pairs(W.extra) do check(portion.shown == (name == c[3]), name) end
+	end
+	W.cmd("float")
+	check(W.extra.tree.mask and W.extra.tree.texture:find("tree_left$"), "torn tree")
+end)
+test("bar highlight changes before the wheel turns", function()
 	local W = Start()
 	W.form = 31; W.fire("UPDATE_SHAPESHIFT_FORM")
-	check(W.title.text == "Moonkin", "late name")
+	check(W.rows.ASTRAL.frame.height == 22, "late highlight")
 end)
 test("secret values reach the bars", function()
 	local W = Start()
@@ -198,7 +212,7 @@ test("secret values reach the bars", function()
 	check(W.rows.ENERGY.bar.value == 12, "energy event")
 	W.power[1] = 20; W.ticks[1]()
 	check(W.rows.RAGE.bar.value == 20, "resync")
-	local dot = W.rows.COMBO.dots[3]
+	local dot = W.rows.COMBO.points[3]
 	check(dot.value == 3 and dot.max == 3, "combo")
 end)
 test("astral power is hidden outside Balance", function()
@@ -251,16 +265,33 @@ test("every way to show amounts", function()
 	W.set("values", "none")
 	check(not W.rows.HEALTH.value.shown, "hidden")
 end)
-test("bar size, spacing, names and shown bars", function()
+test("bars touch, and size, spacing and shown bars can change", function()
 	local W = Start()
-	check(W.bars.height == 28 + 6 * 22 and W.bars.width == 56 + 130 + 48, "default size")
-	W.set("spacing", 10); W.set("barWidth", 200); W.set("barHeight", 5)
-	check(W.bars.height == 28 + 6 * 20 and W.rows.MANA.bar.width == 200, "size")
-	W.set("namesShown", false); W.set("formShown", false); W.set("RAGE", false); W.set("COMBO", false)
-	check(W.bars.height == 4 * 20 and W.bars.width == 200 + 48, "compact")
-	check(not W.rows.RAGE.frame.shown and W.rows.ENERGY.frame.shown, "chosen bars")
+	local function Top(key) return -W.rows[key].frame.point[3] end
+	-- Human form: health 14, mana 20 (active), four more at 14, sharing one-unit borders.
+	check(W.bars.width == 182 and W.bars.height == 5 * 15 + 21 + 1, "default size " .. W.bars.height)
+	check(Top("HEALTH") == 0 and Top("MANA") == 15 and Top("ASTRAL") == 36, "stacked")
+	check(W.rows.MANA.value.fontSize == 16 and W.rows.RAGE.value.fontSize < 14, "text fits inside")
+	W.set("HEALTH", false)
+	check(not W.rows.HEALTH.frame.shown and Top("MANA") == 0, "health hidden leaves no gap")
+	W.set("spacing", 5); W.set("barHeight", 10); W.set("barWidth", 100)
+	check(Top("ASTRAL") == 26 and W.rows.MANA.frame.width == 102, "spacing")
 	W.set("barsShown", false)
 	check(not W.bars.shown and W.wheel.shown, "bars hidden alone")
+end)
+test("bars follow the chosen order", function()
+	local W = Start()
+	W.set("order1", "ENERGY")
+	check(W.db.order1 == "ENERGY" and W.db.order5 == "HEALTH", "swapped")
+	check(W.rows.ENERGY.frame.point[3] == 0 and W.rows.HEALTH.frame.point[3] < W.rows.MANA.frame.point[3], "drawn in order")
+	W.set("order2", "ENERGY"); W.set("order6", "MANA")
+	W.cmd("reset")
+	for i, key in ipairs({ "HEALTH", "MANA", "ASTRAL", "RAGE", "ENERGY", "COMBO" }) do check(W.db["order" .. i] == key, "reset " .. i) end
+end)
+test("0.3.0 settings get the new bar sizes and keep the rest", function()
+	local W = Start({ barWidth = 130, barHeight = 9, spacing = 4, barsX = 50, RAGE = false })
+	check(W.db.barWidth == 180 and W.db.barHeight == 14 and W.db.spacing == 0, "sizes")
+	check(W.db.barsX == 50 and W.db.RAGE == false, "kept")
 end)
 test("commands, reset and combat", function()
 	local W = Start()
@@ -275,11 +306,11 @@ test("commands, reset and combat", function()
 end)
 test("every texture exists", function()
 	for _, side in ipairs({ "left", "right", "top", "bottom" }) do
-		for _, n in ipairs({ "disc", "frame", "torn", "human", "bear", "cat", "moonkin", "travel" }) do
+		for _, n in ipairs({ "disc", "frame", "torn", "human", "bear", "cat", "moonkin", "travel", "tree", "aquatic", "flight" }) do
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	assert(io.open("Shiftwheel/Media/dot.tga")):close()
+	assert(io.open("Shiftwheel/Media/bar.tga")):close()
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")
