@@ -50,6 +50,7 @@ local function Load(class, db)
 		function impl.SetPoint(s, ...) s.point = { ... } end
 		function impl.GetCenter(s) if s.center then return unpack(s.center) end return 800, 450 end
 		function impl.SetScript(s, n, f) s.scripts[n] = f end
+		function impl.GetScript(s, n) return s.scripts[n] end
 		function impl.EnableMouse(s, v) s.mouse = v end
 		function impl.RegisterEvent(s, e) W.events[e] = s end
 		function impl.RegisterUnitEvent(s, e, u) check(u == "player", "unit"); W.events[e] = s end
@@ -84,8 +85,19 @@ local function Load(class, db)
 	env.UnitHealthMax = function() return 1000 end
 	env.UnitHealthPercent = function() return Secret(84) end
 	env.GetShapeshiftFormID = function() return W.form end
-	env.C_Spell = { GetSpellTexture = function(id) return 1, id end }
-	env.C_Timer = { NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return {} end }
+	env.C_Spell = { GetOverrideSpell = function(id) return W.eclipseButton or id end }
+	env.C_SpecializationInfo = { GetSpecialization = function() return 2 end }
+	env.C_Secrets = { ShouldSpellAuraBeSecret = function() return W.secret end }
+	env.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return W.auras and W.auras[id] end }
+	W.now, W.timers = 100, {}
+	env.GetTime = function() return W.now end
+	W.wait = function(seconds)
+		W.now = W.now + seconds
+		for t in pairs(W.timers) do if t.at <= W.now then W.timers[t] = nil; t.f() end end
+	end
+	W.hide = Secret
+	env.C_Timer = { NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return {} end,
+		NewTimer = function(s, f) local t = { at = W.now + s, f = f }; function t:Cancel() W.timers[t] = nil end; W.timers[t] = true; return t end }
 	env.InCombatLockdown = function() return W.combat end
 	env.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
 	env.print = function(s) W.prints[#W.prints + 1] = s end
@@ -112,7 +124,7 @@ local function Load(class, db)
 
 	env.ShiftwheelDB = db
 	local ns = {}
-	for _, file in ipairs({ "Locale", "Core", "Wheel", "Bars", "Movers", "Options", "Events" }) do
+	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Movers", "Options", "Events" }) do
 		local chunk = assert(loadfile("Shiftwheel/" .. file .. ".lua"))
 		setfenv(chunk, env)
 		chunk("Shiftwheel", ns)
@@ -143,6 +155,8 @@ local function Start(db)
 	local draw = Up(ns.ApplyWheel, "DrawWheel")
 	W.sharp, W.blurred = Up(draw, "sharp"), Up(draw, "blurred")
 	W.extra = Up(draw, "extra")
+	local drawBurst = ns.DrawBurst
+	W.fx = { flames = Up(drawBurst, "flames"), sun = Up(drawBurst, "sun"), moon = Up(drawBurst, "moon"), rim = Up(drawBurst, "rim") }
 	W.rows = {}
 	for _, row in ipairs(Up(ns.ApplyBars, "ROWS")) do W.rows[row.key] = row end
 	W.movers = Up(ns.SetMoving, "movers")
@@ -151,7 +165,7 @@ end
 local function Shift(W, id)
 	W.form = id
 	W.fire("UPDATE_SHAPESHIFT_FORM")
-	for _ = 1, 30 do
+	for _ = 1, 60 do
 		local f = W.wheel.scripts.OnUpdate
 		if f then f(W.wheel, 0.016) end
 	end
@@ -201,6 +215,45 @@ test("tree, aquatic and flight swap the picture without turning the wheel", func
 	end
 	W.cmd("float")
 	check(W.extra.tree.mask and W.extra.tree.texture:find("tree_left$"), "torn tree")
+end)
+test("the spin accelerates, overshoots a little and settles exactly", function()
+	local W = Start()
+	W.form = 5; W.fire("UPDATE_SHAPESHIFT_FORM")
+	local step, last, peak, first = 2 * math.pi / 5, W.blurred.rotation, 0
+	local moves = {}
+	for i = 1, 60 do
+		local f = W.wheel.scripts.OnUpdate
+		if not f then break end
+		f(W.wheel, 1 / 60)
+		moves[i] = W.blurred.rotation - last
+		last = W.blurred.rotation
+		peak = math.max(peak, last)
+	end
+	check(moves[1] > 0 and moves[4] > 2 * moves[1], "accelerates")
+	check(peak > step * 1.02 and peak < step * 1.12, "overshoot " .. peak / step)
+	check(math.abs(last - step) < 1e-9 and #moves < 46, "settles")
+end)
+test("own casts light the burst and Eclipse glows, even in arena", function()
+	local W = Start()
+	local function Cast(id) W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id) end
+	local function Glow(flames, sun, moon, msg)
+		check(W.fx.flames.shown == flames and W.fx.sun.shown == sun and W.fx.moon.shown == moon, msg)
+		check(W.fx.rim.shown == (flames or sun or moon), msg .. " rim")
+	end
+	Glow(false, false, false, "off")
+	Cast(5176); Cast(W.hide(106951)); Glow(false, false, false, "other or secret casts")
+	Cast(106951); Glow(true, false, false, "berserk")
+	W.wait(10); Cast(391528); W.wait(4.5); Glow(true, false, false, "convoke does not cut berserk")
+	W.wait(1); Glow(false, false, false, "berserk over")
+	Cast(1233346); Glow(false, true, false, "solar"); W.wait(5)
+	W.eclipseButton = 1233272; Cast(1239669); Glow(false, false, true, "lunar from the button")
+	Cast(102560); Glow(true, true, true, "incarnation"); W.wait(16); Glow(true, true, true, "still on")
+	W.wait(5); Glow(false, false, false, "over")
+	Cast(102543); W.set("burstGlow", false); Glow(false, false, false, "option off")
+	W.set("burstGlow", true); Glow(true, false, false, "option on"); W.fire("PLAYER_DEAD"); Glow(false, false, false, "death")
+	W.secret, W.auras = false, { [106951] = { expirationTime = W.now + 3 } }
+	W.fire("PLAYER_ENTERING_WORLD"); Glow(true, false, false, "restored"); W.wait(3); Glow(false, false, false, "restored end")
+	W.cmd("burst"); Glow(true, false, false, "preview"); W.cmd("lunar"); Glow(false, false, true, "preview lunar")
 end)
 test("bar highlight changes before the wheel turns", function()
 	local W = Start()
@@ -334,7 +387,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "halo" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "halo", "flames", "ring", "streaks", "sun", "moon" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")

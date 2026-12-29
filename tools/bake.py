@@ -112,6 +112,50 @@ def bake(side):
     Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/torn_{side}.tga")
 
 
+def save_glow(name, alpha, size=SIZE):
+    a = Image.fromarray((np.clip(alpha, 0, 1) * 255).round().astype("uint8")).resize((size, size), Image.LANCZOS)
+    white = Image.new("L", a.size, 255)
+    Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/{name}.tga")
+
+
+def polar_noise(rng, rings, spokes, rr, th):
+    """Smooth noise that closes on itself around the circle. rr and th are in 0..1."""
+    g = rng.random((rings, spokes))
+    v, u = np.clip(rr, 0, 1) * (rings - 1), (th % 1) * spokes
+    i, j = np.floor(v).astype(int), np.floor(u).astype(int)
+    f, h = v - i, u - j
+    f, h = f * f * (3 - 2 * f), h * h * (3 - 2 * h)
+    i2, j, j2 = np.minimum(i + 1, rings - 1), j % spokes, (j + 1) % spokes
+    return (g[i, j] * (1 - h) + g[i, j2] * h) * (1 - f) + (g[i2, j] * (1 - h) + g[i2, j2] * h) * f
+
+
+def glow_textures():
+    """White light effects, tinted and added to the screen in the game."""
+    rng = np.random.default_rng(4)
+    q = r / (N / 2)
+    th = np.arctan2(y, x) / (2 * np.pi) + 0.5
+    fade = np.clip((1 - q) / 0.12, 0, 1)
+    # Flames start at the rim of the wheel, at 1 / 1.6 of the texture, and lean with the turn.
+    d = np.maximum(q - 0.612, 0) / 0.388
+    lean = th + d * 0.10
+    tongue = 0.6 * polar_noise(rng, 5, 26, d, lean) + 0.4 * polar_noise(rng, 9, 70, d, lean + d * 0.05)
+    reach = 0.10 + 0.95 * np.clip(tongue - 0.22, 0, 1) ** 1.3
+    flames = np.exp(-(d / reach) ** 1.5) * (0.55 + 0.45 * tongue) + 0.6 * np.exp(-d / 0.05)
+    save_glow("flames", flames * smooth((q - 0.60) * 60) * fade)
+    save_glow("ring", np.exp(-(((q - 0.9) / 0.012) ** 2)) + 0.45 * np.exp(-np.abs(q - 0.9) / 0.035) * np.clip((1 - q) / 0.05, 0, 1))
+    arcs = polar_noise(rng, 60, 5, q, th) * polar_noise(rng, 24, 9, q, th)
+    save_glow("streaks", np.clip(arcs * 2.6 - 0.75, 0, 1) * smooth((q - 0.2) * 40) * smooth((0.97 - q) * 60) * (0.35 + 0.65 * q))
+    # Emblems of the hub, which is at 0.26 of these textures.
+    rays = np.abs(np.cos(th * np.pi * 12)) ** 14 * np.exp(-np.maximum(q - 0.26, 0) / 0.26)
+    rays += np.abs(np.sin(th * np.pi * 12)) ** 22 * np.exp(-np.maximum(q - 0.26, 0) / 0.13)
+    core = smooth((0.235 - q) * 60)
+    save_glow("sun", (core + (1 - core) * (0.9 * rays + 0.55 * np.exp(-np.maximum(q - 0.24, 0) / 0.09))) * fade, 256)
+    craters = polar_noise(rng, 7, 9, q / 0.24, th)
+    halo = 0.5 * np.exp(-np.maximum(q - 0.24, 0) / 0.10) + 0.8 * np.exp(-(((q - 0.50) / 0.012) ** 2)) + 0.4 * np.exp(-(((q - 0.66) / 0.01) ** 2))
+    stars = np.exp(-(((q - 0.58) / 0.03) ** 2)) * np.abs(np.cos(th * np.pi * 9)) ** 500
+    save_glow("moon", (core * (0.62 + 0.38 * smooth((craters - 0.45) * 5)) + (1 - core) * np.maximum(halo, stars)) * fade, 256)
+
+
 if __name__ == "__main__":
     with Pool(4) as pool:
         pool.map(bake, SIDES)
@@ -125,6 +169,7 @@ if __name__ == "__main__":
     }.items():
         gray = Image.fromarray((light * 255).round().astype("uint8"))
         Image.merge("RGB", (gray, gray, gray)).convert("RGBA").save(f"{out_dir}/bar_{name}.tga")
+    glow_textures()
     # Halo of the active bar: 8 pixels of falloff around an empty middle.
     p = np.abs(np.arange(64) - 31.5) - 24
     q = np.hypot(np.maximum(p, 0)[:, None], np.maximum(p, 0)[None, :])

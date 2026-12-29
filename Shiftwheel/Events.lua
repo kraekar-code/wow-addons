@@ -26,6 +26,7 @@ function handlers.PLAYER_ENTERING_WORLD()
 	ns.ApplyWheel()
 	ns.ApplyBars()
 	ns.UpdateForm(true)
+	ns.RestoreBurst()
 	-- The server sends few updates for resources of inactive forms, so resync
 	-- everything twice a second.
 	ticker = ticker or C_Timer.NewTicker(0.5, function()
@@ -50,6 +51,12 @@ function handlers.UNIT_MAXPOWER(_, token)
 end
 function handlers.UNIT_POWER_FREQUENT(_, token)
 	ns.UpdatePower(token)
+end
+function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
+	ns.OnCast(spellID)
+end
+function handlers.PLAYER_DEAD()
+	ns.ClearBurst()
 end
 function handlers.UNIT_HEALTH()
 	ns.UpdatePower("HEALTH")

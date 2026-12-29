@@ -70,6 +70,12 @@ function ns.CreateOptions()
 	Dropdown("facing", { "left", "right", "top", "bottom" }, "face_")
 	Slider("wheelScale", 0.5, 2, 0.05, "%.0f%%", 100)
 
+	apply = function() ns.DrawBurst() end
+	Header(L.EFFECTS)
+	Checkbox("spinEffects")
+	Checkbox("burstGlow")
+	Checkbox("eclipseGlow")
+
 	apply = function() ns.ApplyBars() end
 	Header(L.BARS)
 	Checkbox("barsShown")
@@ -122,6 +128,9 @@ local commands = {
 commands[""], commands.unlock = OpenOptions, commands.move
 for _, dock in ipairs({ "left", "right", "top", "bottom", "float" }) do
 	commands[dock] = function() ns.Set("dock", dock) end
+end
+for _, kind in ipairs({ "burst", "solar", "lunar" }) do
+	commands[kind] = function() ns.TestBurst(kind) end
 end
 
 SLASH_SHIFTWHEEL1 = "/shiftwheel"

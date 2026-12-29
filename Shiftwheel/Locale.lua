@@ -8,6 +8,10 @@ ns.L = {
 	dock = "Position", dock_TIP = "Stick the wheel to a screen edge, or let it float with a torn edge. In Edit Mode, drop it near an edge to stick it there.",
 	facing = "Floating wheel opens to the", facing_TIP = "Only used when the wheel floats.",
 	wheelScale = "Wheel size",
+	EFFECTS = "Effects",
+	spinEffects = "Spin effects", spinEffects_TIP = "Streaks of light, flash and shockwave when you shift.",
+	burstGlow = "Burst glow", burstGlow_TIP = "Flames around the wheel during Berserk, Celestial Alignment, Incarnation and Convoke the Spirits.",
+	eclipseGlow = "Eclipse glow", eclipseGlow_TIP = "A sun or a moon in the hub of the wheel during Eclipse.",
 	barsShown = "Show the bars",
 	values = "Amounts", values_TIP = "Automatic shows percent for health and mana, and numbers for the rest.",
 	barStyle = "Style", gloss = "Gloss", flat = "Flat", neon = "Neon",
@@ -22,5 +26,5 @@ ns.L = {
 	MOVE_HINT = "Drag to move, scroll to resize",
 	LOCKED = "Position locked.", UNLOCKED = "Drag the wheel and the bars, scroll to resize, then type /shiftwheel lock.",
 	RESET = "All settings reset.", COMBAT = "Options cannot be opened in combat.",
-	HELP = "Commands: /shiftwheel (options), move, lock, left, right, top, bottom, float, reset. You can also use the game's Edit Mode.",
+	HELP = "Commands: /shiftwheel (options), move, lock, left, right, top, bottom, float, burst, solar, lunar, reset. You can also use the game's Edit Mode.",
 }

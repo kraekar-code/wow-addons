@@ -9,6 +9,7 @@ ns.defaults = {
 	-- Wheel. dock: left, right, top, bottom or float. facing uses the same names
 	-- and gives the side where the floating wheel is torn.
 	wheelShown = true, dock = "left", facing = "left", wheelScale = 1, wheelX = -300, wheelY = 0,
+	spinEffects = true, burstGlow = true, eclipseGlow = true,
 	-- Bars. values: auto, number, percent, both or none.
 	barsShown = true, barsScale = 1, barsX = 0, barsY = -200, values = "auto",
 	barStyle = "gloss", inactive = 0.4,
