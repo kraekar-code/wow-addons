@@ -26,6 +26,9 @@ local function Load(class, db)
 		function impl.GetFont() return "font", 12, "" end
 		function impl.SetFont(s, f, size) check(f and size > 0, "font"); s.fontSize = size; return true end
 		function impl.SetStatusBarColor(s, r, g, b) s.tint = r + g + b end
+		function impl.SetStatusBarTexture(s, v) s.texture = v end
+		function impl.SetFrameLevel(s, v) s.level = v end
+		function impl.GetFrameLevel(s) return s.level or 1 end
 		function impl.SetShown(s, v) s.shown = v end
 		function impl.SetAlpha(s, v) s.alpha = v end
 		function impl.SetScale(s, v) s.scale = v end
@@ -279,6 +282,27 @@ test("bars touch, and size, spacing and shown bars can change", function()
 	W.set("barsShown", false)
 	check(not W.bars.shown and W.wheel.shown, "bars hidden alone")
 end)
+test("only the active bar is lit, in all three styles", function()
+	local W = Start()
+	local cases = { { 5, "RAGE" }, { 1, "ENERGY" }, { 31, "ASTRAL" }, { nil, "MANA" } }
+	for style, texture in pairs({ gloss = "bar_gloss$", flat = "WHITE8X8$", neon = "bar_neon$" }) do
+		W.set("barStyle", style)
+		for i = 1, 4 do
+			Shift(W, cases[i][1])
+			for key, row in pairs(W.rows) do
+				local active = key == cases[i][2]
+				check((row.frame.level > 2) == active and (row.halo.alpha > 0) == (active and style ~= "flat"), key .. " outline")
+				if row.bar then
+					local c = row.color
+					local k = active and 1 or 0.4
+					check(row.bar.texture:find(texture) and math.abs(row.bar.tint - (c[1] + c[2] + c[3]) * k) < 0.001, key .. " tint in " .. style)
+				end
+			end
+		end
+	end
+	W.set("inactive", 1)
+	check(math.abs(W.rows.RAGE.bar.tint - 1.65) < 0.001, "no dimming at 100%")
+end)
 test("bars follow the chosen order", function()
 	local W = Start()
 	W.set("order1", "ENERGY")
@@ -310,7 +334,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	assert(io.open("Shiftwheel/Media/bar.tga")):close()
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "halo" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")

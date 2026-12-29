@@ -73,6 +73,8 @@ function ns.CreateOptions()
 	apply = function() ns.ApplyBars() end
 	Header(L.BARS)
 	Checkbox("barsShown")
+	Dropdown("barStyle", { "gloss", "flat", "neon" })
+	Slider("inactive", 0.2, 1, 0.05, "%.0f%%", 100)
 	Dropdown("values", { "auto", "number", "percent", "both", "none" })
 	Slider("barsScale", 0.5, 2, 0.05, "%.0f%%", 100)
 	Slider("barWidth", 60, 300, 5, "%.0f", 1)

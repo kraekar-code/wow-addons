@@ -10,6 +10,8 @@ ns.L = {
 	wheelScale = "Wheel size",
 	barsShown = "Show the bars",
 	values = "Amounts", values_TIP = "Automatic shows percent for health and mana, and numbers for the rest.",
+	barStyle = "Style", gloss = "Gloss", flat = "Flat", neon = "Neon",
+	inactive = "Brightness of inactive bars", inactive_TIP = "Lower makes the bar of your current form stand out more.",
 	barsScale = "Overall size",
 	barWidth = "Bar width", barHeight = "Bar thickness", activeHeight = "Active bar thickness", spacing = "Space between bars",
 	SHOW = "Show %s", ORDER = "Order of the bars", SLOT = "Bar %d", SLOT_TIP = "The two bars swap places.",

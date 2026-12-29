@@ -1,7 +1,14 @@
 local _, ns = ...
 if not ns.active then return end
 
-local BAR = ns.MEDIA .. "bar"
+-- bg is the brightness of the empty part, glow the strength of the halo around
+-- the active bar.
+local STYLES = {
+	gloss = { texture = ns.MEDIA .. "bar_gloss", bg = 0.16, glow = 0.7 },
+	flat = { texture = "Interface\\Buttons\\WHITE8X8", bg = 0.16, glow = 0 },
+	neon = { texture = ns.MEDIA .. "bar_neon", bg = 0.05, glow = 1 },
+}
+local HALO = 8 -- width of the halo in media/halo.tga
 local Power = Enum.PowerType
 local EASE = Enum.StatusBarInterpolation.ExponentialEaseOut
 local INSTANT = Enum.StatusBarInterpolation.Immediate
@@ -27,11 +34,9 @@ ns.bars = bars
 
 local function CreateBar(parent, color)
 	local bar = CreateFrame("StatusBar", nil, parent)
-	bar:SetStatusBarTexture(BAR)
 	bar.color = color
 	bar.bg = bar:CreateTexture(nil, "BACKGROUND")
 	bar.bg:SetAllPoints()
-	bar.bg:SetColorTexture(color[1] * 0.16, color[2] * 0.16, color[3] * 0.16, 0.92)
 	return bar
 end
 
@@ -39,9 +44,15 @@ for _, row in ipairs(ROWS) do
 	rowByToken[row.token], rowByKey[row.key] = row, row
 	-- The row is black and one unit larger than its bar, which draws the border.
 	row.frame = CreateFrame("Frame", nil, bars)
-	local border = row.frame:CreateTexture(nil, "BACKGROUND")
-	border:SetAllPoints()
-	border:SetColorTexture(0, 0, 0, 1)
+	row.border = row.frame:CreateTexture(nil, "BORDER")
+	row.border:SetAllPoints()
+	row.halo = row.frame:CreateTexture(nil, "BACKGROUND")
+	row.halo:SetTexture(ns.MEDIA .. "halo")
+	row.halo:SetTextureSliceMargins(12, 12, 12, 12)
+	row.halo:SetBlendMode("ADD")
+	row.halo:SetVertexColor(unpack(row.color))
+	row.halo:SetPoint("TOPLEFT", -HALO, HALO)
+	row.halo:SetPoint("BOTTOMRIGHT", HALO, -HALO)
 	if row.points then
 		for i = 1, COMBO_POINTS do
 			-- A one-point bar per combo point also works when the value is secret.
@@ -110,8 +121,24 @@ end
 local activePower
 
 local function Tint(bar, bright)
-	local k = bright and 1 or 0.62
-	bar:SetStatusBarColor(bar.color[1] * k, bar.color[2] * k, bar.color[3] * k)
+	local style, r, g, b = STYLES[ShiftwheelDB.barStyle], unpack(bar.color)
+	local k = bright and 1 or ShiftwheelDB.inactive
+	bar:SetStatusBarTexture(style.texture)
+	bar:SetStatusBarColor(r * k, g * k, b * k)
+	k = k * style.bg
+	bar.bg:SetColorTexture(r * k, g * k, b * k, 0.92)
+end
+
+-- The active bar gets a light outline and a halo, drawn over its neighbors.
+local function SetLit(row, active)
+	local r, g, b = 0, 0, 0
+	if active then
+		r, g, b = unpack(row.color)
+		r, g, b = (r + 1) / 2, (g + 1) / 2, (b + 1) / 2
+	end
+	row.border:SetColorTexture(r, g, b, 1)
+	row.halo:SetAlpha(active and STYLES[ShiftwheelDB.barStyle].glow or 0)
+	row.frame:SetFrameLevel(bars:GetFrameLevel() + (active and 5 or 1))
 end
 
 -- Stacks the shown bars in the chosen order. Borders overlap, so with no
@@ -125,6 +152,7 @@ local function StackRows()
 		if not row.hidden then
 			local active = row.key == activePower
 			local height = active and db.activeHeight or db.barHeight
+			SetLit(row, active)
 			row.frame:SetSize(db.barWidth + 2 * BORDER, height + 2 * BORDER)
 			row.frame:ClearAllPoints()
 			row.frame:SetPoint("TOPLEFT", 0, -y)
@@ -139,9 +167,9 @@ local function StackRows()
 					Tint(point, bright)
 				end
 			else
-				Tint(row.bar, active or row.key == "HEALTH")
+				Tint(row.bar, active)
 				row.value:SetFont(row.font, math.max(7, math.min(16, height * 0.8)), "OUTLINE")
-				row.value:SetAlpha(active and 1 or 0.85)
+				row.value:SetAlpha(active and 1 or math.min(1, db.inactive + 0.3))
 				row.value:SetShown(db.values ~= "none")
 			end
 		end

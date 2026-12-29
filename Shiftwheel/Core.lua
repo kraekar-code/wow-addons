@@ -11,6 +11,7 @@ ns.defaults = {
 	wheelShown = true, dock = "left", facing = "left", wheelScale = 1, wheelX = -300, wheelY = 0,
 	-- Bars. values: auto, number, percent, both or none.
 	barsShown = true, barsScale = 1, barsX = 0, barsY = -200, values = "auto",
+	barStyle = "gloss", inactive = 0.4,
 	barWidth = 180, barHeight = 14, activeHeight = 20, spacing = 0,
 	HEALTH = true, MANA = true, RAGE = true, ENERGY = true, COMBO = true, ASTRAL = true,
 	order1 = "HEALTH", order2 = "MANA", order3 = "ASTRAL", order4 = "RAGE", order5 = "ENERGY", order6 = "COMBO",

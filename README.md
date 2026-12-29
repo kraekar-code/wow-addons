@@ -10,7 +10,7 @@ A half-wheel rolls to your current druid form, sharp and lit, while the other fo
 
 **Move things:** open the game's Edit Mode, or type `/shiftwheel move`. The wheel and the bars move separately. Drop the wheel near a screen edge to stick it there, or elsewhere to let it float with a torn edge. Scroll over a blue box to resize it.
 
-**Options:** `/shiftwheel` opens them. You can choose the wheel position, which bars show, their order, width, thickness and spacing, and how amounts show (numbers, percent, both or hidden). `lock`, `left`, `right`, `top`, `bottom`, `float` and `reset` also work as commands.
+**Options:** `/shiftwheel` opens them. You can choose the wheel position, the bar style (gloss, flat or neon), how dark the inactive bars are, which bars show, their order, width, thickness and spacing, and how amounts show (numbers, percent, both or hidden). `lock`, `left`, `right`, `top`, `bottom`, `float` and `reset` also work as commands.
 
 **Tests:** `lua5.1 tests/run.lua` from the root runs the add-on against a fake WoW API. It does not replace a check in the game.
 
