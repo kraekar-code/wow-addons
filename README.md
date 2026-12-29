@@ -1,3 +1,19 @@
 # WoW Addons
 
 World of Warcraft Retail add-ons. Each folder at the root is one add-on.
+
+## Shiftwheel
+
+A half-wheel rolls to your current druid form, sharp and lit, while the other forms stay blurred. Tree of Life, aquatic and flight forms change the picture without turning the wheel. During Berserk, Celestial Alignment, Incarnation and Convoke the Spirits, flames burn around the wheel. During Eclipse, a sun or a moon lights its hub. A compact stack of bars keeps every resource visible.
+
+**Install:** copy the `Shiftwheel` folder into `World of Warcraft/_retail_/Interface/AddOns/`, then restart the game.
+
+**Move things:** open the game's Edit Mode, or type `/shiftwheel move`. The wheel and the bars move separately. Drop the wheel near a screen edge to stick it there, or elsewhere to let it float with a torn edge. Scroll over a blue box to resize it.
+
+**Options:** click the minimap button or type `/shiftwheel`. Right-click the button to move things. You can choose the wheel position, the bar style (gloss, flat or neon), how dark the inactive bars are, which bars show, their order, width, thickness and spacing, and how amounts show (numbers, percent, both or hidden). `lock`, `left`, `right`, `top`, `bottom`, `float` and `reset` also work as commands.
+
+**Burst and Eclipse:** the game hides buffs from add-ons in combat and in arena, so the glow starts from your own cast and stops after the base length of the buff. It does not see a buff that a talent makes longer or that ends early. `/shiftwheel burst`, `solar` and `lunar` show a preview.
+
+**Tests:** `lua5.1 tests/run.lua` from the root runs the add-on against a fake WoW API. It does not replace a check in the game.
+
+**Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow).

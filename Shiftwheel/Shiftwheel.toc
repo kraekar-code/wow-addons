@@ -1,0 +1,18 @@
+## Interface: 120107
+## Title: Shiftwheel
+## Notes: A half-wheel rolls to your current druid form, with every resource always visible.
+## Author: Nat
+## Version: 0.7.0
+## IconTexture: Interface\AddOns\Shiftwheel\Media\icon
+## SavedVariables: ShiftwheelDB
+## AddonCompartmentFunc: Shiftwheel_OnAddonCompartmentClick
+
+Locale.lua
+Core.lua
+Wheel.lua
+Burst.lua
+Bars.lua
+Movers.lua
+Options.lua
+Minimap.lua
+Events.lua
