@@ -4,7 +4,7 @@ World of Warcraft Retail add-ons. Each folder at the root is one add-on.
 
 ## Shiftwheel
 
-A half-wheel rolls to your current druid form, sharp and lit, while the other forms stay blurred. Tree of Life, aquatic and flight forms change the picture without turning the wheel. During Berserk, Celestial Alignment, Incarnation and Convoke the Spirits, flames burn around the wheel. During Eclipse, a sun or a moon lights its hub. Barkskin, Survival Instincts and Frenzied Regeneration add bark plates, claws and green swirls, together with the flames if both are active. A compact stack of bars keeps every resource visible.
+A half-wheel rolls to your current druid form, sharp and lit, while the other forms stay blurred. Tree of Life, aquatic and flight forms change the picture without turning the wheel. During Berserk, Celestial Alignment, Incarnation and Convoke the Spirits, flames burn around the wheel. During Eclipse, a sun or a moon lights its hub. Barkskin, Survival Instincts and Frenzied Regeneration add bark plates, red claws and green swirls, together with the flames if both are active. A compact stack of bars keeps every resource visible.
 
 **Install:** copy the `Shiftwheel` folder into `World of Warcraft/_retail_/Interface/AddOns/`, then restart the game.
 

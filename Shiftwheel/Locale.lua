@@ -13,7 +13,7 @@ ns.L = {
 	spinEffects = "Spin effects", spinEffects_TIP = "Streaks of light, flash and shockwave when you shift.",
 	burstGlow = "Burst glow", burstGlow_TIP = "Flames around the wheel during Berserk, Celestial Alignment, Incarnation and Convoke the Spirits.",
 	eclipseGlow = "Eclipse glow", eclipseGlow_TIP = "A sun or a moon in the hub of the wheel during Eclipse.",
-	defenseGlow = "Defensive effects", defenseGlow_TIP = "Bark plates for Barkskin, claws for Survival Instincts and green swirls for Frenzied Regeneration. They show together with the burst flames.",
+	defenseGlow = "Defensive effects", defenseGlow_TIP = "Bark plates for Barkskin, red claws for Survival Instincts and green swirls for Frenzied Regeneration. They show together with the burst flames.",
 	perSpec = "Separate bars for each specialization", perSpec_TIP = "Everything in this column and the position of the bars are saved for your current specialization only. Turn this off to use the current settings everywhere.",
 	SPECS = { "Balance", "Feral", "Guardian", "Restoration" }, FOR_SPEC = "%s (%s)", LOOK = "Look of the bars",
 	barsShown = "Show the bars",

@@ -20,7 +20,7 @@ local ECLIPSES = { [1233346] = "solar", [1233272] = "lunar" }
 -- Defensives, by spell. A known talent in "longer" adds its seconds.
 local DEFENSES = {
 	[22812] = { kind = "bark", seconds = 8, color = { 0.25, 0.95, 0.75 }, longer = { [327993] = 4, [393611] = 2 } }, -- Barkskin
-	[61336] = { kind = "claws", seconds = 6, color = { 0.82, 0.90, 1 } }, -- Survival Instincts
+	[61336] = { kind = "claws", seconds = 6, color = { 1, 0.10, 0.12 } }, -- Survival Instincts
 	[22842] = { kind = "regen", seconds = 3, color = { 0.45, 1, 0.30 } }, -- Frenzied Regeneration
 }
 local GOLD, ICE = { 1, 0.74, 0.22 }, { 0.45, 0.75, 1 }
@@ -65,9 +65,9 @@ local function NewDefense(kind, layer, sublevel, size, ...)
 	end
 	showDefense[kind] = Animate(texture, ...)
 end
-NewDefense("claws", "BACKGROUND", -4, R * 2.6, -360, 24, 0.8, 0.8)
-NewDefense("bark", "ARTWORK", 4, 2 * R / 0.9, 360, 40, 0.75, 1)
-NewDefense("regen", "ARTWORK", 4, 2 * R / 0.9, -360, 2.5, 0.7, 0.4)
+NewDefense("claws", "BACKGROUND", -4, R * 2.6, -360, 24, 0.9, 0.8)
+NewDefense("bark", "ARTWORK", 4, 2 * R / 0.9, 360, 40, 1, 1)
+NewDefense("regen", "ARTWORK", 4, 2 * R / 0.9, -360, 2.5, 1, 0.4)
 
 local state = {} -- burst, eclipse, bark, claws and regen, each { ends, value, timer }
 
