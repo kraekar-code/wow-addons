@@ -57,6 +57,7 @@ local function ApplyAll()
 	ns.PlaceMovers()
 	ns.DrawBurst()
 	ns.ApplyBars()
+	ns.ApplyMega()
 	ns.PlaceMinimapButton()
 end
 

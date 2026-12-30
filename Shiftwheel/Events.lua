@@ -36,12 +36,14 @@ function handlers.PLAYER_ENTERING_WORLD()
 	ticker = ticker or C_Timer.NewTicker(0.5, function()
 		ns.UpdateForm()
 		ns.UpdateBars()
+		ns.UpdateMega()
 	end)
 end
 
 function handlers.UPDATE_SHAPESHIFT_FORM()
 	ns.UpdateForm()
 	ns.UpdateBars()
+	ns.UpdateMega()
 end
 handlers.UPDATE_SHAPESHIFT_FORMS = handlers.UPDATE_SHAPESHIFT_FORM
 handlers.UNIT_DISPLAYPOWER = handlers.UPDATE_SHAPESHIFT_FORM
@@ -50,13 +52,15 @@ function handlers.PLAYER_SPECIALIZATION_CHANGED()
 	ns.editing = nil
 	ns.LoadSpec()
 	ns.ApplyBars()
+	ns.ApplyMega()
 	ns.UpdateForm()
 end
 function handlers.UNIT_MAXPOWER(_, token)
-	if token == "LUNAR_POWER" then ns.ApplyBars() else ns.UpdatePower(token) end
+	if token == "LUNAR_POWER" then ns.ApplyBars(); ns.ApplyMega() else ns.UpdatePower(token); ns.UpdateMega(token) end
 end
 function handlers.UNIT_POWER_FREQUENT(_, token)
 	ns.UpdatePower(token)
+	ns.UpdateMega(token)
 end
 function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
 	ns.OnCast(spellID)

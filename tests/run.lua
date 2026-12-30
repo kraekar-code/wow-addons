@@ -28,10 +28,12 @@ local function Load(class, db)
 		function impl.SetFont(s, f, size) check(f and size > 0, "font"); s.fontSize = size; return true end
 		function impl.SetStatusBarColor(s, r, g, b) s.tint = r + g + b end
 		function impl.SetStatusBarTexture(s, v) s.texture = v end
+		function impl.GetStatusBarTexture(s) s.fillTexture = s.fillTexture or Widget("Texture"); return s.fillTexture end
+		function impl.SetReverseFill(s, v) s.reverse = v end
 		function impl.SetFrameLevel(s, v) s.level = v end
 		function impl.GetFrameLevel(s) return s.level or 1 end
 		function impl.SetShown(s, v) local was = s.shown; s.shown = v; if was and not v and s.scripts.OnHide then s.scripts.OnHide(s) end end
-		function impl.SetAlpha(s, v) s.alpha = v end
+		function impl.SetAlpha(s, v) s.alpha = W.reveal(v) end
 		function impl.SetScale(s, v) s.scale = v end
 		function impl.GetScale(s) return s.scale end
 		function impl.SetText(s, v) s.text = W.reveal(v) end
@@ -84,6 +86,7 @@ local function Load(class, db)
 	env.EventRegistry = { RegisterCallback = function(_, e, f) W.edit[e] = f end }
 	env.UISpecialFrames = {}
 	env.Enum = { PowerType = { Mana = 0, Rage = 1, Energy = 3, ComboPoints = 4, LunarPower = 8 },
+		LuaCurveType = { Linear = 0 },
 		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 } }
 	env.CurveConstants = { ScaleTo100 = {} }
 	env.issecretvalue = function(v) return type(v) == "userdata" end
@@ -94,7 +97,22 @@ local function Load(class, db)
 		if p == 8 then return W.spec == "balance" and 100 or 0 end
 		return ({ [0] = 1000, [1] = 100, [3] = 100, [4] = 5 })[p]
 	end
-	env.UnitPowerPercent = function(_, p) return Secret(power[p] / 10) end
+	env.UnitPowerPercent = function(_, p, _, curve)
+		if curve.points then return Secret(curve.Evaluate(power[p] / env.UnitPowerMax("player", p))) end
+		return Secret(power[p] / 10)
+	end
+	env.C_CurveUtil = { CreateCurve = function()
+		local c = { points = {} }
+		function c:SetType(v) check(v == 0, "linear") end
+		function c:AddPoint(x, y) c.points[#c.points + 1] = { x, y } end
+		function c.Evaluate(x)
+			for i = 2, #c.points do
+				local a, b = c.points[i - 1], c.points[i]
+				if x <= b[1] then return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1]) end
+			end
+		end
+		return c
+	end }
 	env.UnitHealth = function() return Secret(840) end
 	env.UnitHealthMax = function() return 1000 end
 	env.UnitHealthPercent = function() return Secret(84) end
@@ -122,7 +140,7 @@ local function Load(class, db)
 
 	env.ShiftwheelDB = db
 	local ns = {}
-	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Movers", "Options", "Window", "Minimap", "Events" }) do
+	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Mega", "Movers", "Options", "Window", "Minimap", "Events" }) do
 		local chunk = assert(loadfile("Shiftwheel/" .. file .. ".lua"))
 		setfenv(chunk, env)
 		chunk("Shiftwheel", ns)
@@ -476,6 +494,37 @@ test("0.3.0 settings get the new bar sizes and keep the rest", function()
 	check(W.db.barWidth == 180 and W.db.barHeight == 14 and W.db.spacing == 0, "sizes")
 	check(W.db.barsX == 50 and W.db.RAGE == false, "kept")
 end)
+test("the mega bar shows the resource of every form in its three styles", function()
+	local W = Start()
+	local mega = W.env.ShiftwheelMegaBar
+	local apply = W.ns.ApplyMega
+	local left, right, glow, value, points = Up(apply, "left"), Up(apply, "right"), Up(apply, "glow"), Up(apply, "value"), Up(apply, "points")
+	local full = Up(Up(apply, "Update"), "full")
+	check(mega.shown and mega.height == 26 and left.reverse and not right.reverse and not mega.mouse, "center by default")
+	local function Sum(key) local c = W.rows[key].color; return c[1] + c[2] + c[3] end
+	for _, c in ipairs({ { 5, "RAGE", 35, "35" }, { 1, "ENERGY", 90, "90" }, { 31, "ASTRAL", 62, "62" }, { nil, "MANA", 700, "70%" } }) do
+		Shift(W, c[1])
+		check(left.value == c[3] and right.value == c[3] and value.text == c[4], c[2] .. " value")
+		check(math.abs(right.tint - Sum(c[2])) < 0.001 and points[1].shown == (c[2] == "ENERGY"), c[2] .. " look")
+	end
+	Shift(W, 1)
+	W.power[3], W.power[4] = 40, 5
+	W.fire("UNIT_POWER_FREQUENT", "player", "ENERGY"); check(right.value == 40, "energy event")
+	W.fire("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS"); check(points[5].value == 5, "combo event")
+	check(not full.shown, "no pulse out of combat")
+	W.combat = true; W.ticks[1](); check(full.shown and full.alpha == 0, "not full")
+	W.power[3] = 100; W.fire("UNIT_POWER_FREQUENT", "player", "ENERGY"); check(full.alpha == 1, "full")
+	W.set("megaPulse", false); check(not full.shown, "pulse off"); W.set("megaPulse", true)
+	Shift(W, nil); check(not full.shown, "mana never pulses")
+	W.set("mega", "band"); check(not left.shown and right.shown and right.points[1][3] == "TOPLEFT" and not glow.shown and value.shown, "band")
+	W.set("mega", "light"); check(left.shown and glow.shown and not value.shown and mega.height == 12 and right.points[1][3] == "TOP", "light")
+	W.set("mega", "center"); W.set("megaText", false); W.set("megaPoints", false); W.set("megaHeight", 40); Shift(W, 1)
+	check(not value.shown and not points[1].shown and mega.height == 40, "options")
+	W.set("mega", "off"); check(not mega.shown, "off"); W.power[3] = 7; W.fire("UNIT_POWER_FREQUENT", "player", "ENERGY"); check(right.value == 100, "off does no work")
+	Shift(W, 31); W.set("mega", "center"); check(right.value == 62, "back on in another form")
+	W.spec = "feral"; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player"); check(right.value == 700, "moonkin without astral power uses mana")
+	W.cmd("options"); local b = Find(W.env.ShiftwheelOptions, "Band")[1]; b.scripts.OnClick(b); check(W.db.mega == "band", "option")
+end)
 test("the minimap button opens the options, moves things and slides around", function()
 	local W = Start()
 	local button = W.env.ShiftwheelMinimapButton
@@ -511,7 +560,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "chain", "regen", "arrow" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "chain", "regen", "arrow", "mega_glow" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")
