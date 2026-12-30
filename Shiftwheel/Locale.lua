@@ -13,7 +13,7 @@ ns.L = {
 	spinEffects = "Spin effects", spinEffects_TIP = "Streaks of light, flash and shockwave when you shift.",
 	burstGlow = "Burst glow", burstGlow_TIP = "Flames around the wheel during Berserk, Celestial Alignment, Incarnation and Convoke the Spirits.",
 	eclipseGlow = "Eclipse glow", eclipseGlow_TIP = "A sun or a moon in the hub of the wheel during Eclipse.",
-	defenseGlow = "Defensive effects", defenseGlow_TIP = "Tree bark for Barkskin, an iron chain for Survival Instincts and green swirls for Frenzied Regeneration. They show together with the burst flames.",
+	defenseGlow = "Defensive effects", defenseGlow_TIP = "Tree bark for Barkskin, an iron chain for Survival Instincts and green leaves for Frenzied Regeneration. They show together with the burst flames.",
 	MEGA = "Mega bar",
 	mega = "Resource of your form across the top of the screen", mega_TIP = "Band fills from left to right. Center grows from the middle to both edges. Light is a thin bar with a glow below it, without a number.",
 	mega_off = "Off", mega_band = "Band", mega_center = "Center", mega_light = "Light",

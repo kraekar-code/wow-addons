@@ -112,13 +112,10 @@ def bake(side):
     Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/torn_{side}.tga")
 
 
-def save_glow(name, alpha, size=SIZE, light=None):
-    """White, or gray where light (0..1) is given, so a solid effect keeps its shading when tinted."""
+def save_glow(name, alpha, size=SIZE):
     a = Image.fromarray((np.clip(alpha, 0, 1) * 255).round().astype("uint8")).resize((size, size), Image.LANCZOS)
-    gray = Image.new("L", a.size, 255)
-    if light is not None:
-        gray = Image.fromarray((np.clip(light, 0, 1) * 255).round().astype("uint8")).resize((size, size), Image.LANCZOS)
-    Image.merge("RGBA", (gray, gray, gray, a)).save(f"{out_dir}/{name}.tga")
+    white = Image.new("L", a.size, 255)
+    Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/{name}.tga")
 
 
 def polar_noise(rng, rings, spokes, rr, th):
@@ -145,6 +142,8 @@ def picture_ring(name, center, source, band, rim, gap, gamma=1, speck=1):
     solid = lit.filter(ImageFilter.MaxFilter(gap)).filter(ImageFilter.MinFilter(gap - 4))
     solid = solid.filter(ImageFilter.MinFilter(speck)).filter(ImageFilter.MaxFilter(speck))
     pixels = np.dstack([np.asarray(image), np.asarray(solid.filter(ImageFilter.GaussianBlur(1)))]).astype(float)
+    # Outside the picture, the clamped coordinates below land on this edge.
+    pixels[[0, 1, -2, -1], :, 3] = pixels[:, [0, 1, -2, -1], 3] = 0
     u = r / (N / 2) / rim
     far = source[0] + (u - band[0]) / (band[1] - band[0]) * (source[1] - source[0])
     sx = np.clip(center[0] + far * x / r, 0, 1022)
@@ -189,13 +188,8 @@ def glow_textures():
     # Survival Instincts goes around it.
     picture_ring("bark", (501, 505), (300, 500), (0.965, 1.25), 1 / 1.34, 7, 0.9)
     picture_ring("chain", (512, 510), (352, 507), (0.985, 1.27), 1 / 1.3, 9, 0.75, 13)
-    u = q / 0.9
-    # Frenzied Regeneration: three soft arms that flow out of the hub.
-    arm = (th * 3 + 0.75 * np.log(np.maximum(u, 0.05))) % 1 - 0.5
-    flow = np.exp(-((arm / 0.21) ** 2))
-    solid = smooth((flow - 0.36) * 6) * smooth((u - 0.175) * 60) * smooth((0.55 - u) * 30)
-    shade = 0.12 + 0.88 * smooth((flow - 0.52) * 7) * (0.55 + 0.45 * flow ** 2 + 0.25 * (polar_noise(rng, 14, 60, u, th) - 0.5))
-    save_glow("regen", solid, light=shade)
+    # Frenzied Regeneration is a thin wreath of leaves on the rim.
+    picture_ring("regen", (512, 506), (404, 512), (0.965, 1.17), 1 / 1.34, 7, 0.75)
 
 
 if __name__ == "__main__":

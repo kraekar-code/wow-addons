@@ -280,6 +280,7 @@ test("defensives show together and on top of the burst", function()
 	end
 	Cast(W.hide(22812)); Glow(false, false, false, false, "off")
 	Cast(106951); Cast(22812); Cast(61336); Cast(22842); Glow(true, true, true, true, "all at once")
+	check(W.fx.regen.width > W.fx.bark.width, "leaves leave room for the bark")
 	W.wait(3); Glow(true, true, true, false, "regeneration over")
 	W.wait(3); Glow(true, true, false, false, "instincts over")
 	W.wait(2); Glow(true, false, false, false, "barkskin over, berserk goes on")
