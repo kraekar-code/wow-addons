@@ -2,7 +2,7 @@
 ## Title: Shiftwheel
 ## Notes: A half-wheel rolls to your current druid form, with every resource always visible.
 ## Author: Nat
-## Version: 0.9.0
+## Version: 0.9.1
 ## IconTexture: Interface\AddOns\Shiftwheel\Media\icon
 ## SavedVariables: ShiftwheelDB
 ## AddonCompartmentFunc: Shiftwheel_OnAddonCompartmentClick

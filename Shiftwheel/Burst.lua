@@ -54,7 +54,7 @@ local showRim = Animate(rim, 360, 20, 0.45, 0.6)
 local showSun, showMoon = Animate(sun, -360, 24, 0.7, 0.9), Animate(moon, 360, 60, 0.6, 1.2)
 
 -- Each defensive has its own place, so they can all show with the flames: tree
--- bark over the rim, a chain around it and swirls around the hub. They are
+-- bark over the rim, leaves that grow on it and a chain around them. They are
 -- solid, not added light, to stay visible over bright pictures and flames.
 local showDefense = {}
 local function NewDefense(kind, layer, sublevel, size, ...)
@@ -65,7 +65,7 @@ local function NewDefense(kind, layer, sublevel, size, ...)
 end
 local chain = NewDefense("chain", "BACKGROUND", -4, R * 2.6, -360, 20, 1, 1)
 NewDefense("bark", "ARTWORK", 4, R * 2.68, 360, 40, 1, 1)
-NewDefense("regen", "ARTWORK", 4, 2 * R / 0.9, -360, 2.5, 1, 0.4):SetVertexColor(0.45, 1, 0.30)
+local leaves = NewDefense("regen", "ARTWORK", 5, R * 2.68, -360, 10, 1, 1)
 
 local state = {} -- burst, eclipse, bark, chain and regen, each { ends, value, timer }
 
@@ -86,10 +86,12 @@ local function Draw()
 	showRim(burst ~= nil and burst ~= false or side ~= nil and side ~= false)
 	showSun(side == "solar" or side == "both")
 	showMoon(side == "lunar" or side == "both")
-	-- The chain moves out to leave room for the bark, and the flames for both.
+	-- The chain and the leaves move out to leave room for the bark, and the flames for all.
 	local defense = ShiftwheelDB.defenseGlow and state or {}
 	local size = R * (defense.bark and 2.86 or 2.6)
 	chain:SetSize(size, size)
+	size = R * 2.68 * (defense.bark and 1.09 or 1)
+	leaves:SetSize(size, size)
 	size = R * 3.2 * (defense.chain and (defense.bark and 1.32 or 1.2) or defense.bark and 1.14 or 1)
 	flames:SetSize(size, size)
 	flamesBack:SetSize(size, size)
