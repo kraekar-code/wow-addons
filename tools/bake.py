@@ -112,10 +112,13 @@ def bake(side):
     Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/torn_{side}.tga")
 
 
-def save_glow(name, alpha, size=SIZE):
+def save_glow(name, alpha, size=SIZE, light=None):
+    """White, or gray where light (0..1) is given, so a solid effect keeps its shading when tinted."""
     a = Image.fromarray((np.clip(alpha, 0, 1) * 255).round().astype("uint8")).resize((size, size), Image.LANCZOS)
-    white = Image.new("L", a.size, 255)
-    Image.merge("RGBA", (white, white, white, a)).save(f"{out_dir}/{name}.tga")
+    gray = Image.new("L", a.size, 255)
+    if light is not None:
+        gray = Image.fromarray((np.clip(light, 0, 1) * 255).round().astype("uint8")).resize((size, size), Image.LANCZOS)
+    Image.merge("RGBA", (gray, gray, gray, a)).save(f"{out_dir}/{name}.tga")
 
 
 def polar_noise(rng, rings, spokes, rr, th):
@@ -129,8 +132,33 @@ def polar_noise(rng, rings, spokes, rr, th):
     return (g[i, j] * (1 - h) + g[i, j2] * h) * (1 - f) + (g[i2, j] * (1 - h) + g[i2, j2] * h) * f
 
 
+def picture_ring(name, center, source, band, rim, gap, gamma=1, speck=1):
+    """Bends the ring in art/NAME_ring.jpg to another band. Black around it becomes transparent.
+
+    source is the ring's radii in the picture, band its radii on the wheel, where
+    the rim is 1, and rim where that falls in the texture. gap is the widest dark
+    line, in pixels, that stays solid. A gamma under 1 brightens the picture. Spots
+    smaller than speck are removed.
+    """
+    image = Image.open(f"{art_dir}/{name}_ring.jpg").convert("RGB")
+    lit = image.convert("L").point(lambda v: 255 if v > 11 else 0)
+    solid = lit.filter(ImageFilter.MaxFilter(gap)).filter(ImageFilter.MinFilter(gap - 4))
+    solid = solid.filter(ImageFilter.MinFilter(speck)).filter(ImageFilter.MaxFilter(speck))
+    pixels = np.dstack([np.asarray(image), np.asarray(solid.filter(ImageFilter.GaussianBlur(1)))]).astype(float)
+    u = r / (N / 2) / rim
+    far = source[0] + (u - band[0]) / (band[1] - band[0]) * (source[1] - source[0])
+    sx = np.clip(center[0] + far * x / r, 0, 1022)
+    sy = np.clip(center[1] + far * y / r, 0, 1022)
+    i, j = sy.astype(int), sx.astype(int)
+    f, h = (sy - i)[..., None], (sx - j)[..., None]
+    out = (pixels[i, j] * (1 - h) + pixels[i, j + 1] * h) * (1 - f) + (pixels[i + 1, j] * (1 - h) + pixels[i + 1, j + 1] * h) * f
+    out[..., :3] = 255 * (out[..., :3] / 255) ** gamma
+    out[..., 3] *= np.clip((u - 0.955) / 0.012, 0, 1) * (r < N / 2)
+    Image.fromarray(out.round().astype("uint8"), "RGBA").resize((SIZE, SIZE), Image.LANCZOS).save(f"{out_dir}/{name}.tga")
+
+
 def glow_textures():
-    """White light effects, tinted and added to the screen in the game."""
+    """Light effects, tinted and added to the screen in the game."""
     rng = np.random.default_rng(4)
     q = r / (N / 2)
     th = np.arctan2(y, x) / (2 * np.pi) + 0.5
@@ -154,6 +182,20 @@ def glow_textures():
     halo = 0.5 * np.exp(-np.maximum(q - 0.24, 0) / 0.10) + 0.8 * np.exp(-(((q - 0.50) / 0.012) ** 2)) + 0.4 * np.exp(-(((q - 0.66) / 0.01) ** 2))
     stars = np.exp(-(((q - 0.58) / 0.03) ** 2)) * np.abs(np.cos(th * np.pi * 9)) ** 500
     save_glow("moon", (core * (0.62 + 0.38 * smooth((craters - 0.45) * 5)) + (1 - core) * np.maximum(halo, stars)) * fade, 256)
+    # Arrow of the options window, pointing up.
+    save_glow("arrow", smooth((np.minimum(0.62 - y / (N / 2), (y / (N / 2) + 0.62) * 0.55 - np.abs(x / (N / 2)) * 0.9)) * 30), 32)
+    # Defensives each have their own band, so they can show together and with the flames.
+    # Barkskin replaces the rim and grows outward, never over the pictures.
+    # Survival Instincts goes around it.
+    picture_ring("bark", (501, 505), (300, 500), (0.965, 1.25), 1 / 1.34, 7, 0.9)
+    picture_ring("chain", (512, 510), (352, 507), (0.985, 1.27), 1 / 1.3, 9, 0.75, 13)
+    u = q / 0.9
+    # Frenzied Regeneration: three soft arms that flow out of the hub.
+    arm = (th * 3 + 0.75 * np.log(np.maximum(u, 0.05))) % 1 - 0.5
+    flow = np.exp(-((arm / 0.21) ** 2))
+    solid = smooth((flow - 0.36) * 6) * smooth((u - 0.175) * 60) * smooth((0.55 - u) * 30)
+    shade = 0.12 + 0.88 * smooth((flow - 0.52) * 7) * (0.55 + 0.45 * flow ** 2 + 0.25 * (polar_noise(rng, 14, 60, u, th) - 0.5))
+    save_glow("regen", solid, light=shade)
 
 
 if __name__ == "__main__":

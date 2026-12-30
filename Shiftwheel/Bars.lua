@@ -23,6 +23,7 @@ local ROWS = {
 	{ key = "ASTRAL", token = "LUNAR_POWER", power = Power.LunarPower, color = { 0.62, 0.25, 1 } },
 }
 local rowByToken, rowByKey = {}, {}
+ns.BAR_COLORS = {}
 
 local bars = CreateFrame("Frame", "ShiftwheelBars", UIParent)
 bars:SetSize(1, 1)
@@ -40,6 +41,7 @@ end
 
 for _, row in ipairs(ROWS) do
 	rowByToken[row.token], rowByKey[row.key] = row, row
+	ns.BAR_COLORS[row.key] = row.color
 	-- The row is black and one unit larger than its bar, which draws the border.
 	row.frame = CreateFrame("Frame", nil, bars)
 	row.border = row.frame:CreateTexture(nil, "BORDER")
@@ -181,6 +183,8 @@ function ns.ApplyBars()
 			-- Specs without astral power have a maximum of 0.
 			local max = UnitPowerMax("player", row.power)
 			row.hidden = not ns.IsSecret(max) and max == 0
+			-- While another specialization is being edited, show what it has.
+			if ns.editing then row.hidden = ns.editing ~= 1 end
 		end
 		if not row.hidden then shown = shown + 1 end
 	end

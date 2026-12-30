@@ -46,7 +46,7 @@ button:SetScript("OnDragStart", function(self)
 end)
 button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 button:SetScript("OnClick", function(_, mouseButton)
-	if mouseButton == "RightButton" then ns.SetMoving(not ns.moving) else ns.OpenOptions() end
+	if mouseButton == "RightButton" then ns.SetMoving(not ns.moving) else ns.ToggleOptions() end
 end)
 button:SetScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_LEFT")

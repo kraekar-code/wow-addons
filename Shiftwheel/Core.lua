@@ -9,10 +9,10 @@ ns.defaults = {
 	-- Wheel. dock: left, right, top, bottom or float. facing uses the same names
 	-- and gives the side where the floating wheel is torn.
 	wheelShown = true, dock = "left", facing = "left", wheelScale = 1, wheelX = -300, wheelY = 0,
-	spinEffects = true, burstGlow = true, eclipseGlow = true,
+	spinEffects = true, burstGlow = true, eclipseGlow = true, defenseGlow = true,
 	minimapShown = true, minimapAngle = 150,
-	-- Bars. values: auto, number, percent, both or none.
-	barsShown = true, barsScale = 1, barsX = 0, barsY = -200, values = "auto",
+	-- Bars. perSpec: each specialization has its own. values: auto, number, percent, both or none.
+	perSpec = true, barsShown = true, barsScale = 1, barsX = 0, barsY = -200, values = "auto",
 	barStyle = "gloss", inactive = 0.55,
 	barWidth = 180, barHeight = 14, activeHeight = 20, spacing = 0,
 	HEALTH = true, MANA = true, RAGE = true, ENERGY = true, COMBO = true, ASTRAL = true,

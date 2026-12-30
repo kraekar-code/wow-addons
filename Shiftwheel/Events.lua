@@ -20,13 +20,13 @@ function handlers.ADDON_LOADED(name)
 	for key, value in pairs(ns.defaults) do
 		if ShiftwheelDB[key] == nil then ShiftwheelDB[key] = value end
 	end
-	ns.CreateOptions()
 	ns.PlaceMinimapButton()
 end
 
 local ticker
 function handlers.PLAYER_ENTERING_WORLD()
 	ns.form = nil
+	ns.LoadSpec()
 	ns.ApplyWheel()
 	ns.ApplyBars()
 	ns.UpdateForm(true)
@@ -47,6 +47,8 @@ handlers.UPDATE_SHAPESHIFT_FORMS = handlers.UPDATE_SHAPESHIFT_FORM
 handlers.UNIT_DISPLAYPOWER = handlers.UPDATE_SHAPESHIFT_FORM
 
 function handlers.PLAYER_SPECIALIZATION_CHANGED()
+	ns.editing = nil
+	ns.LoadSpec()
 	ns.ApplyBars()
 	ns.UpdateForm()
 end
