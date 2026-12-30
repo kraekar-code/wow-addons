@@ -31,7 +31,7 @@ end
 -- Light effects reach outside the disc, so they get a larger torn mask.
 local glows = {}
 local glowTorn = art:CreateMaskTexture()
-glowTorn:SetSize(RADIUS * 3.4, RADIUS * 3.4)
+glowTorn:SetSize(RADIUS * 4.4, RADIUS * 4.4)
 glowTorn:SetPoint("CENTER")
 
 function ns.NewGlow(file, layer, sublevel, size)

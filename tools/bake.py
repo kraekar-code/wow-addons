@@ -132,16 +132,18 @@ def polar_noise(rng, rings, spokes, rr, th):
     return (g[i, j] * (1 - h) + g[i, j2] * h) * (1 - f) + (g[i2, j] * (1 - h) + g[i2, j2] * h) * f
 
 
-def picture_ring(name, center, source, band, rim, gap, gamma=1):
+def picture_ring(name, center, source, band, rim, gap, gamma=1, speck=1):
     """Bends the ring in art/NAME_ring.jpg to another band. Black around it becomes transparent.
 
     source is the ring's radii in the picture, band its radii on the wheel, where
     the rim is 1, and rim where that falls in the texture. gap is the widest dark
-    line, in pixels, that stays solid. A gamma under 1 brightens the picture.
+    line, in pixels, that stays solid. A gamma under 1 brightens the picture. Spots
+    smaller than speck are removed.
     """
     image = Image.open(f"{art_dir}/{name}_ring.jpg").convert("RGB")
     lit = image.convert("L").point(lambda v: 255 if v > 11 else 0)
     solid = lit.filter(ImageFilter.MaxFilter(gap)).filter(ImageFilter.MinFilter(gap - 4))
+    solid = solid.filter(ImageFilter.MinFilter(speck)).filter(ImageFilter.MaxFilter(speck))
     pixels = np.dstack([np.asarray(image), np.asarray(solid.filter(ImageFilter.GaussianBlur(1)))]).astype(float)
     u = r / (N / 2) / rim
     far = source[0] + (u - band[0]) / (band[1] - band[0]) * (source[1] - source[0])
@@ -150,9 +152,8 @@ def picture_ring(name, center, source, band, rim, gap, gamma=1):
     i, j = sy.astype(int), sx.astype(int)
     f, h = (sy - i)[..., None], (sx - j)[..., None]
     out = (pixels[i, j] * (1 - h) + pixels[i, j + 1] * h) * (1 - f) + (pixels[i + 1, j] * (1 - h) + pixels[i + 1, j + 1] * h) * f
-    margin = 0.035
     out[..., :3] = 255 * (out[..., :3] / 255) ** gamma
-    out[..., 3] *= (u > band[0] - margin) & (u < band[1] + margin) & (r < N / 2)
+    out[..., 3] *= np.clip((u - 0.955) / 0.012, 0, 1) * (r < N / 2)
     Image.fromarray(out.round().astype("uint8"), "RGBA").resize((SIZE, SIZE), Image.LANCZOS).save(f"{out_dir}/{name}.tga")
 
 
@@ -184,9 +185,10 @@ def glow_textures():
     # Arrow of the options window, pointing up.
     save_glow("arrow", smooth((np.minimum(0.62 - y / (N / 2), (y / (N / 2) + 0.62) * 0.55 - np.abs(x / (N / 2)) * 0.9)) * 30), 32)
     # Defensives each have their own band, so they can show together and with the flames.
-    # Barkskin goes just inside the rim, Survival Instincts around it.
-    picture_ring("bark", (506, 510), (341, 497), (0.79, 0.99), 0.9, 15)
-    picture_ring("chain", (512, 510), (352, 507), (0.985, 1.27), 1 / 1.3, 9, 0.75)
+    # Barkskin replaces the rim and grows outward, never over the pictures.
+    # Survival Instincts goes around it.
+    picture_ring("bark", (501, 505), (300, 500), (0.965, 1.25), 1 / 1.34, 7, 0.9)
+    picture_ring("chain", (512, 510), (352, 507), (0.985, 1.27), 1 / 1.3, 9, 0.75, 13)
     u = q / 0.9
     # Frenzied Regeneration: three soft arms that flow out of the hub.
     arm = (th * 3 + 0.75 * np.log(np.maximum(u, 0.05))) % 1 - 0.5
