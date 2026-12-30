@@ -11,6 +11,8 @@ ns.defaults = {
 	wheelShown = true, dock = "left", facing = "left", wheelScale = 1, wheelX = -300, wheelY = 0,
 	spinEffects = true, burstGlow = true, eclipseGlow = true, defenseGlow = true,
 	minimapShown = true, minimapAngle = 150,
+	-- Bar across the top of the screen: off, band, center or light.
+	mega = "center", megaHeight = 26, megaText = true, megaPoints = true, megaPulse = true,
 	-- Bars. perSpec: each specialization has its own. values: auto, number, percent, both or none.
 	perSpec = true, barsShown = true, barsScale = 1, barsX = 0, barsY = -200, values = "auto",
 	barStyle = "gloss", inactive = 0.55,
@@ -60,6 +62,7 @@ function ns.UpdateForm(instant)
 	ns.form, ns.variant = index, variant
 	ns.SetWheelForm(index, variant, instant)
 	ns.SetBarsForm(ns.FORMS[index].power)
+	ns.SetMegaForm(ns.FORMS[index].power)
 end
 
 -- Places a movable frame from an offset in screen units, whatever its scale.

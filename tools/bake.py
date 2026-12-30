@@ -212,4 +212,11 @@ if __name__ == "__main__":
         gray = Image.fromarray((light * 255).round().astype("uint8"))
         Image.merge("RGB", (gray, gray, gray)).convert("RGBA").save(f"{out_dir}/bar_{name}.tga")
     glow_textures()
+    # Light that falls from the mega bar, brightest at the top center.
+    x, y = np.meshgrid(np.linspace(-1, 1, 256), np.linspace(0, 1, 64))
+    a = np.clip(1 - np.sqrt(x ** 2 + y ** 2), 0, 1) ** 1.3
+    out = np.full((64, 256, 4), 255, "uint8")
+    out[..., 3] = (a * 255).round()
+    Image.fromarray(out, "RGBA").save(f"{out_dir}/mega_glow.tga")
+
     Image.open(f"{art_dir}/moonkin.jpg").convert("RGBA").resize((64, 64), Image.LANCZOS).save(f"{out_dir}/icon.tga")

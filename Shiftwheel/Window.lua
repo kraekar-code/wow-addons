@@ -5,7 +5,7 @@ if not ns.active then return end
 -- belongs to the add-on and holds no protected frame, so it opens at any time.
 -- It is built the first time it opens.
 local L, BARS = ns.L, ns.BARS
-local WIDTH, HEIGHT, PAD, COLUMN = 700, 640, 20, 320
+local WIDTH, HEIGHT, PAD, COLUMN = 700, 690, 20, 320
 local GOLD = { 0.79, 0.73, 0.55 }
 local window
 local refreshers = {}
@@ -178,7 +178,7 @@ local function Order(column)
 		-- Goes before the check box's own refresher, which reads the new bar.
 		table.insert(refreshers, #refreshers, function(db)
 			local key = db["order" .. place]
-			check.Update(key, L[key], ns.BAR_COLORS[key])
+			check.Update(key, L[key], ns.rows[key].color)
 		end)
 	end
 end
@@ -256,6 +256,10 @@ local function Build()
 	Check(left, "minimapShown")
 	Header(left, L.EFFECTS)
 	for _, key in ipairs({ "spinEffects", "burstGlow", "eclipseGlow", "defenseGlow" }) do Check(left, key) end
+	Header(left, L.MEGA)
+	Choice(left, "mega", { "off", "band", "center", "light" }, "mega_")
+	Slider(left, "megaHeight", 6, 60, 2, "%.0f", 1)
+	for _, key in ipairs({ "megaText", "megaPoints", "megaPulse" }) do Check(left, key) end
 	Header(left, L.PREVIEW)
 	local previews = {}
 	for i, kind in ipairs({ "burst", "solar", "lunar", "barkskin", "instincts", "regen" }) do
