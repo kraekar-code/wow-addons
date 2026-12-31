@@ -58,8 +58,11 @@ local function ApplyAll()
 	ns.DrawBurst()
 	ns.ApplyBars()
 	ns.ApplyMega()
+	ns.ApplyLights()
+	ns.RefreshLights(true)
 	ns.PlaceMinimapButton()
 end
+ns.ApplyAll = ApplyAll
 
 function ns.Set(key, value)
 	if ShiftwheelDB[key] == value then return end
@@ -95,10 +98,14 @@ local commands = {
 	lock = function() ns.SetMoving(false); Print(L.LOCKED) end,
 	reset = ns.Reset,
 	options = function() ns.ToggleOptions() end,
+	status = function() ns.PrintLights() end,
 }
 commands[""], commands.unlock = commands.options, commands.move
 for _, dock in ipairs({ "left", "right", "top", "bottom", "float" }) do
 	commands[dock] = function() ns.Set("dock", dock) end
+end
+for _, layout in ipairs({ "halo", "frame", "crown" }) do
+	commands[layout] = function() ns.Set("lights", layout) end
 end
 for _, kind in ipairs({ "burst", "solar", "lunar", "barkskin", "instincts", "regen" }) do
 	commands[kind] = function() ns.TestBurst(kind) end

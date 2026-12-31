@@ -13,6 +13,14 @@ ns.defaults = {
 	minimapShown = true, minimapAngle = 150,
 	-- Bar across the top of the screen: off, band, center or light.
 	mega = "light", megaHeight = 24, megaText = true, megaPoints = true, megaPulse = true,
+	-- Burst lights: off, halo, frame or crown. lightsHaloWidth: thin, normal or bold.
+	lights = "halo", lightsHaloSize = 1, lightsHaloWidth = "normal", lightsHaloX = 0, lightsHaloY = 0,
+	lightsFrameSize = 14, lightsCrownSize = 18, lightsGap = 3,
+	lightsOpacity = 1, lightsGlow = 0.8, lightsRecharge = 0.4, lightsTrack = 0.6,
+	lightsPalette = "nature", lightsColor_nature = "5dff4a", lightsColor_inc = "35d6ff", lightsColor_ecl = "ffc928",
+	lightsShow_nature = true, lightsShow_inc = true, lightsShow_ecl = true,
+	lightsReadyAnim = true, lightsBreathe = true, lightsBreathing = 0.5, lightsLine = true, lightsLineOpacity = 1,
+	lightsRunning = true, lightsCombatOnly = false,
 	-- Bars. perSpec: each specialization has its own. values: auto, number, percent, both or none.
 	perSpec = true, barsShown = true, barsScale = 1.1, barsX = 0, barsY = -200, values = "auto",
 	barStyle = "gloss", inactive = 0.55,

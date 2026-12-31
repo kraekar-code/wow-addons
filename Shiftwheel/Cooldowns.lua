@@ -1,11 +1,11 @@
 local _, ns = ...
 if not ns.active then return end
 
--- In combat and in arena the game hides the times of your cooldowns and your
+-- Decides what the burst lights show. In combat and in arena the game hides the times of your cooldowns and your
 -- number of charges, but it still says whether a cooldown or a recharge is going
 -- on. That is enough to know what is ready. The times stay in duration objects,
 -- which are handed to the game's own bars without being read.
-local L, KEYS = ns.L, ns.KEYS
+local L, KEYS = ns.L, ns.LIGHTS
 local BALANCE = 1
 local PREVIEW_TIME = 6
 
@@ -29,12 +29,12 @@ local preview
 
 -- An invisible cooldown tells when a spell is back, so nothing has to be polled.
 for _, spell in pairs(SPELLS) do
-	local clock = CreateFrame("Cooldown", nil, ns.root)
+	local clock = CreateFrame("Cooldown", nil, ns.lights)
 	clock:SetSize(1, 1)
 	clock:SetPoint("TOPLEFT")
 	clock:SetAlpha(0)
 	clock:SetHideCountdownNumbers(true)
-	clock:SetScript("OnCooldownDone", function() ns.QueueRefresh() end)
+	clock:SetScript("OnCooldownDone", function() ns.QueueLights() end)
 	spell.clock = clock
 end
 
@@ -65,42 +65,43 @@ local function Read(spell)
 end
 
 local function Visible()
+	if ShiftwheelDB.lights == "off" then return false end
 	if preview then return true end
-	return C_SpecializationInfo.GetSpecialization() == BALANCE and (not BurstlightDB.combatOnly or ns.inCombat)
+	return C_SpecializationInfo.GetSpecialization() == BALANCE and (not ShiftwheelDB.lightsCombatOnly or ns.inCombat)
 end
 
-function ns.Refresh(instant)
-	local db, visible = BurstlightDB, Visible()
+function ns.RefreshLights(instant)
+	local db, visible = ShiftwheelDB, Visible()
 	if not visible then
-		ns.root:Hide()
+		ns.lights:Hide()
 		return
 	end
 	-- What came back while the lights were hidden is not news.
-	if not ns.root:IsShown() then instant = true end
-	ns.root:Show()
+	if not ns.lights:IsShown() then instant = true end
+	ns.lights:Show()
 	local shown, ready = 0, 0
 	for _, key in ipairs(KEYS) do
 		local spell = SPELLS[key]
 		local state
-		if db["show_" .. key] then state = preview and preview[key] or not preview and Read(spell) or nil end
-		ns.DrawSpell(key, state, instant)
+		if db["lightsShow_" .. key] then state = preview and preview[key] or not preview and Read(spell) or nil end
+		ns.DrawLight(key, state, instant)
 		if state then
 			shown = shown + 1
 			if state.ready > 0 and not state.run then ready = ready + 1 end
 			if state.recharge and not preview then spell.clock:SetCooldownFromDurationObject(state.recharge) end
 		end
 	end
-	ns.DrawBurst(shown > 1 and ready == shown)
+	ns.DrawLightsReady(shown > 1 and ready == shown)
 end
 
 -- The game sends several events for one cast, so they are drawn once, together.
 local queued
-function ns.QueueRefresh()
+function ns.QueueLights()
 	if queued then return end
 	queued = true
 	C_Timer.After(0, function()
 		queued = false
-		ns.Refresh()
+		ns.RefreshLights()
 	end)
 end
 
@@ -118,32 +119,32 @@ local function StopRun(key)
 	end
 end
 
-function ns.OnCast(id)
+function ns.OnLightCast(id)
 	if ns.IsSecret(id) or not CASTS[id] then return end
 	local key, seconds = unpack(CASTS[id])
 	for talent, more in pairs(SPELLS[key].longer or {}) do
 		if C_SpellBook.IsSpellKnown(talent) then seconds = seconds + more end
 	end
-	if BurstlightDB.running then
+	if ShiftwheelDB.lightsRunning then
 		StopRun(key)
 		-- Incarnation holds both Eclipses, so it takes the place of the one running.
 		if key == "inc" then StopRun("ecl") end
 		SPELLS[key].run = { duration = NewDuration(0, seconds), timer = C_Timer.NewTimer(seconds, function()
 			SPELLS[key].run = nil
-			ns.Refresh()
+			ns.RefreshLights()
 		end) }
 	end
-	ns.QueueRefresh()
+	ns.QueueLights()
 end
 
-function ns.ClearRuns()
+function ns.ClearLights()
 	for _, key in ipairs(KEYS) do StopRun(key) end
-	ns.QueueRefresh()
+	ns.QueueLights()
 end
 
 -- Shows a made-up state for a few seconds, in every specialization.
 local previewTimer
-function ns.Preview(kind)
+function ns.PreviewLights(kind)
 	if previewTimer then previewTimer:Cancel() end
 	local function State(max, ready, elapsed, seconds, run)
 		return { max = max, ready = ready, recharge = ready < max and NewDuration(elapsed, seconds) or nil,
@@ -160,11 +161,11 @@ function ns.Preview(kind)
 	else
 		preview = full
 	end
-	ns.Refresh(true)
+	ns.RefreshLights(true)
 	local function Finish()
 		previewTimer = C_Timer.NewTimer(PREVIEW_TIME, function()
 			preview, previewTimer = nil, nil
-			ns.Refresh(true)
+			ns.RefreshLights(true)
 		end)
 	end
 	if kind ~= "ready" then return Finish() end
@@ -172,18 +173,18 @@ function ns.Preview(kind)
 	local function Step(i)
 		previewTimer = C_Timer.NewTimer(1, function()
 			preview[steps[i][1]] = steps[i][2]
-			ns.Refresh()
+			ns.RefreshLights()
 			if steps[i + 1] then Step(i + 1) else Finish() end
 		end)
 	end
 	Step(1)
 end
 
--- For /burstlight status: what the add-on can read, to report a problem.
-function ns.PrintStatus()
+-- For /shiftwheel status: what the add-on can read, to report a problem.
+function ns.PrintLights()
 	for _, key in ipairs(KEYS) do
 		local state = Read(SPELLS[key])
-		ns.Print(state and ("%s (%d): %d of %d ready%s"):format(L[key], state.id, state.ready, state.max, state.run and ", running" or "")
+		print(state and ("%s (%d): %d of %d ready%s"):format(L[key], state.id, state.ready, state.max, state.run and ", running" or "")
 			or L[key] .. ": not known")
 	end
 end

@@ -21,6 +21,7 @@ function handlers.ADDON_LOADED(name)
 		if ShiftwheelDB[key] == nil then ShiftwheelDB[key] = value end
 	end
 	ns.PlaceMinimapButton()
+	ns.loaded = true
 end
 
 local ticker
@@ -31,6 +32,9 @@ function handlers.PLAYER_ENTERING_WORLD()
 	ns.ApplyBars()
 	ns.UpdateForm(true)
 	ns.RestoreBurst()
+	ns.inCombat = InCombatLockdown()
+	ns.ApplyLights()
+	ns.RefreshLights(true)
 	-- The server sends few updates for resources of inactive forms, so resync
 	-- everything twice a second.
 	ticker = ticker or C_Timer.NewTicker(0.5, function()
@@ -54,6 +58,7 @@ function handlers.PLAYER_SPECIALIZATION_CHANGED()
 	ns.ApplyBars()
 	ns.ApplyMega()
 	ns.UpdateForm()
+	ns.ClearLights()
 end
 function handlers.UNIT_MAXPOWER(_, token)
 	if token == "LUNAR_POWER" then ns.ApplyBars(); ns.ApplyMega() else ns.UpdatePower(token); ns.UpdateMega(token) end
@@ -64,10 +69,23 @@ function handlers.UNIT_POWER_FREQUENT(_, token)
 end
 function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
 	ns.OnCast(spellID)
+	ns.OnLightCast(spellID)
 end
 function handlers.PLAYER_DEAD()
 	ns.ClearBurst()
+	ns.ClearLights()
 end
+function handlers.PLAYER_REGEN_DISABLED() ns.inCombat = true; ns.QueueLights() end
+function handlers.PLAYER_REGEN_ENABLED() ns.inCombat = false; ns.QueueLights() end
+for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELLS_CHANGED" }) do
+	handlers[event] = function() ns.QueueLights() end
+end
+-- The lights are sized from the screen.
+function handlers.UI_SCALE_CHANGED()
+	ns.ApplyLights()
+	ns.RefreshLights(true)
+end
+handlers.DISPLAY_SIZE_CHANGED = handlers.UI_SCALE_CHANGED
 function handlers.UNIT_HEALTH()
 	ns.UpdatePower("HEALTH")
 end
@@ -80,4 +98,7 @@ for event in pairs(handlers) do
 		frame:RegisterEvent(event)
 	end
 end
-frame:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
+-- Some of these events come before the saved settings.
+frame:SetScript("OnEvent", function(_, event, ...)
+	if ns.loaded or event == "ADDON_LOADED" then handlers[event](...) end
+end)

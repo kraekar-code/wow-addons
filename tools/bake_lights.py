@@ -1,8 +1,8 @@
-"""Bake the Burstlight textures: python3 tools/bake_burstlight.py Burstlight
+"""Bake the burst lights: python3 tools/bake_lights.py Shiftwheel
 
-Writes Burstlight/Media/*.tga and Burstlight/Shapes.lua. Textures are white and
-tinted in the game. A status bar crops its picture in a straight line, so each arc
-is a picture that fills its box along that line, never a radial fill.
+Writes Shiftwheel/Media/Lights/*.tga and Shiftwheel/Shapes.lua. Textures are white and
+tinted in the game. A status bar crops its picture in a straight line, so the
+progress of an arc is drawn with slices of it, turned into place in the game.
 Lengths are in ring radii, x to the right and y up, from the middle of the ring.
 """
 import sys
@@ -11,13 +11,14 @@ from PIL import Image, ImageFilter
 
 out = sys.argv[1]
 THICKNESS = {"thin": 0.030, "normal": 0.051, "bold": 0.082}
-# Angles of each piece, and whether it fills upward. 1 is the charge that fills first.
+# Angles of each piece, and whether it is taller than wide. 1 is the charge that fills first.
 ARCS = {
     "left": (143, 217, True), "right": (-37, 37, True), "top": (53, 127, False),
     "right1": (-37, -2.5, True), "right2": (2.5, 37, True),
     "top1": (92.5, 127, False), "top2": (53, 87.5, False),
 }
 MARGIN = 0.2
+SLICES = 24  # in a whole arc, half of it in one charge
 
 
 def grid(box, size, ss):
@@ -45,7 +46,7 @@ def bounds(a, b, thick):
 def save(name, alpha):
     a = Image.fromarray((np.clip(alpha, 0, 1) * 255).round().astype("uint8"))
     white = Image.new("L", a.size, 255)
-    Image.merge("RGBA", (white, white, white, a)).save(f"{out}/Media/{name}.tga")
+    Image.merge("RGBA", (white, white, white, a)).save(f"{out}/Media/Lights/{name}.tga")
 
 
 def shrink(alpha, size):
@@ -60,7 +61,7 @@ def light(a, b, box, size):
     off = (th - middle + 180) % 360 - 180
     near = np.radians(middle + np.clip(off, -(b - a) / 2, (b - a) / 2))
     d = np.maximum(np.hypot(x - np.cos(near), y - np.sin(near)) - 0.02, 0)
-    return (0.75 * np.exp(-d / 0.028) + 0.35 * np.exp(-d / 0.07)) * np.clip((MARGIN - d) / 0.08, 0, 1), off
+    return (0.75 * np.exp(-d / 0.028) + 0.35 * np.exp(-d / 0.07)) * np.clip((MARGIN - d) / 0.08, 0, 1)
 
 
 shapes = {}
@@ -81,15 +82,25 @@ for name, (a, b, up) in ARCS.items():
     x0, y0, x1, y1 = bounds(a, b, 0.04)
     box = (x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN)
     size = (128, 256) if up else (256, 128)
-    save(f"{name}_glow", light(a, b, box, size)[0])
+    save(f"{name}_glow", light(a, b, box, size))
     shape(f"{name}_glow", box)
-    if not half:
-        # This glow empties with its arc, so its box ends where the arc ends.
-        x0, y0, x1, y1 = bounds(a, b, THICKNESS["normal"])
-        box = (x0 - MARGIN, y0, x1 + MARGIN, y1) if up else (x0, y0 - MARGIN, x1, y1 + MARGIN)
-        glow, off = light(a, b, box, size)
-        save(f"{name}_run", glow * np.clip(((b - a) / 2 - np.abs(off)) / 6, 0, 1))
-        shape(f"{name}_run", box)
+
+# Slices at the top of the ring. Added side by side, their edges sum to full light,
+# so no seam shows. The box is square with room to turn.
+for name, step in {"slice": 74 / SLICES, "slice_half": 34.5 / (SLICES / 2)}.items():
+    side = 0.12
+    box = (-side / 2, 1 - side / 2, side / 2, 1 + side / 2)
+    for kind, thick in THICKNESS.items():
+        save(f"{name}_{kind}", shrink(inside(*grid(box, (64, 64), 8), 90 - step / 2, 90 + step / 2, thick), (64, 64)))
+        shape(f"{name}_{kind}", box)
+# The glow has half as many slices, each fading into the next one.
+step, side = 74 / (SLICES / 2), 0.52
+box = (-side / 2, 1 - side / 2, side / 2, 1 + side / 2)
+x, y = grid(box, (128, 128), 1)
+d = np.maximum(np.abs(np.hypot(x, y) - 1) - 0.02, 0)
+off = np.abs(np.degrees(np.arctan2(y, x)) - 90) / step
+save("slice_glow", (0.75 * np.exp(-d / 0.028) + 0.35 * np.exp(-d / 0.07)) * np.clip((MARGIN - d) / 0.08, 0, 1) * np.clip(1 - off, 0, 1))
+shape("slice_glow", box)
 
 # White line that closes the ring between the arcs.
 box = (-1.2, -1.2, 1.2, 1.2)
@@ -109,17 +120,14 @@ save("fade_left", fade)
 save("fade_right", fade[:, ::-1])
 save("fade_top", fade.T)
 
-# Icon: the ring with its three colors.
-x, y = grid((-1.25, -1.25, 1.25, 1.25), (64, 64), 4)
-icon = np.zeros((256, 256, 3)) + np.array([18, 13, 31])
-for name, color in (("left", (93, 255, 74)), ("top", (53, 214, 255)), ("right", (255, 201, 40))):
-    icon[inside(x, y, *ARCS[name][:2], 0.3)] = color
-icon[np.hypot(x, y) < 0.22] = (255, 255, 255)
-Image.fromarray(icon.astype("uint8")).resize((64, 64), Image.LANCZOS).convert("RGBA").save(f"{out}/Media/icon.tga")
-
 with open(f"{out}/Shapes.lua", "w") as f:
-    f.write("-- Written by tools/bake_burstlight.py: middle x, middle y, width and height of\n")
+    f.write("-- Written by tools/bake_lights.py: middle x, middle y, width and height of\n")
     f.write("-- every texture of the ring, in ring radii.\nlocal _, ns = ...\n\nns.SHAPES = {\n")
     for name, v in shapes.items():
         f.write("\t%s = { %s },\n" % (name, ", ".join("%g" % n for n in v)))
+    f.write("}\n\n-- Where each arc starts and ends when it fills, in degrees, and its slices.\nns.ARCS = {\n")
+    for name, (a, b, _) in ARCS.items():
+        # Upward on the sides, from left to right at the top.
+        start, stop = (a, b) if name.startswith("right") else (b, a)
+        f.write("\t%s = { %g, %g, %d },\n" % (name, start, stop, SLICES / 2 if name[-1] in "12" else SLICES))
     f.write("}\n")

@@ -2,12 +2,16 @@
 -- Widget methods that Blizzard does not document raise an error, and secret
 -- values raise an error on arithmetic, ordering or concatenation.
 local METHODS = dofile("tests/widget_methods.lua")
+METHODS.SetHideCountdownNumbers = true -- Cooldown frames are not in that list
 local function check(ok, msg) if not ok then error(msg, 2) end end
 
 local function Load(class, db)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
-	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, edit = {} }
+	local W = { form = nil, spec = "balance", secret = true, prints = {}, events = {}, ticks = {}, edit = {}, clocks = {}, picker = {},
+		-- Spells of the burst lights, by id. used: charges spent.
+		known = { [205636] = true, [102560] = true },
+		spells = { [205636] = { max = 1, used = 0 }, [102560] = { max = 2, used = 0 }, [1239669] = { max = 2, used = 0 } } }
 	local secrets = setmetatable({}, { __mode = "k" })
 	local function Secret(v)
 		if not W.secret then return v end
@@ -22,7 +26,13 @@ local function Load(class, db)
 		function impl.CreateTexture(s, _, layer) local w = Widget("Texture", s); w.layer = layer; return w end
 		function impl.CreateMaskTexture() return Widget("Mask") end
 		function impl.CreateFontString(s, _, layer, font) local w = Widget("FontString", s); w.layer, w.font = layer, font; return w end
-		function impl.CreateAnimationGroup() return Widget("AnimationGroup") end
+		function impl.CreateAnimationGroup(s) local g = Widget("AnimationGroup"); s.groups = s.groups or {}; s.groups[#s.groups + 1] = g; return g end
+		function impl.Play(s) s.playing = true; s.plays = (s.plays or 0) + 1 end
+		function impl.Stop(s) s.playing = false end
+		function impl.IsPlaying(s) return s.playing end
+		function impl.SetVertexColor(s, ...) s.color = { ... } end
+		function impl.SetOrientation(s, v) s.orientation = v end
+		function impl.SetTimerDuration(s, d, i, way) check(kind == "StatusBar" and d.isDuration and i == 0, "timer"); s.timer, s.way = d, way end
 		function impl.CreateAnimation() return Widget("Animation") end
 		function impl.GetFont() return "font", 12, "" end
 		function impl.SetFont(s, f, size) check(f and size > 0, "font"); s.fontSize = size; return true end
@@ -49,6 +59,7 @@ local function Load(class, db)
 		function impl.AddMaskTexture(s, m) check(not s.mask, "mask added twice"); s.mask = m end
 		function impl.RemoveMaskTexture(s, m) check(s.mask == m, "mask not there"); s.mask = nil end
 		function impl.Hide(s) s:SetShown(false) end
+		function impl.Show(s) s:SetShown(true) end
 		function impl.SetHeight(s, v) s.height = v end
 		function impl.SetPoint(s, ...) s.point = { ... }; s.points[#s.points + 1] = s.point end
 		function impl.SetAllPoints(s, to) s.all = to or s.parent end
@@ -64,6 +75,10 @@ local function Load(class, db)
 		function impl.RegisterEvent(s, e) W.events[e] = s end
 		function impl.RegisterUnitEvent(s, e, u) check(u == "player", "unit"); W.events[e] = s end
 		function impl.UnregisterEvent(s, e) W.events[e] = nil end
+		if kind == "Cooldown" then
+			W.clocks[#W.clocks + 1] = o
+			function impl.SetCooldownFromDurationObject(s, d) check(d.isDuration, "clock"); s.timer = d end
+		end
 		return setmetatable(o, { __index = function(_, k)
 			if impl[k] then return impl[k] end
 			if METHODS[k] then return function() end end
@@ -87,7 +102,8 @@ local function Load(class, db)
 	env.UISpecialFrames = {}
 	env.Enum = { PowerType = { Mana = 0, Rage = 1, Energy = 3, ComboPoints = 4, LunarPower = 8 },
 		LuaCurveType = { Linear = 0 },
-		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 } }
+		StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
+		StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 } }
 	env.CurveConstants = { ScaleTo100 = {} }
 	env.issecretvalue = function(v) return type(v) == "userdata" end
 	local power = { [0] = 700, [1] = 35, [3] = 90, [4] = 3, [8] = 62 }
@@ -117,7 +133,33 @@ local function Load(class, db)
 	env.UnitHealthMax = function() return 1000 end
 	env.UnitHealthPercent = function() return Secret(84) end
 	env.GetShapeshiftFormID = function() return W.form end
-	env.C_Spell = { GetOverrideSpell = function(id) return W.eclipseButton or id end }
+	-- W.elapsed: part of every cooldown of the game that is over.
+	local function Duration(d)
+		d.isDuration = true
+		function d:EvaluateElapsedPercent(curve)
+			local part = d.start and math.min(1, (W.now - d.start) / d.seconds) or W.elapsed or 0
+			return Secret(curve.Evaluate(part))
+		end
+		return d
+	end
+	-- As in combat: every time and the charges left are secret.
+	env.C_Spell = { GetOverrideSpell = function(id) return W.eclipseButton or id end,
+		GetSpellCooldown = function(id)
+			local s = W.spells[id]
+			local empty = s.used >= s.max
+			return { startTime = Secret(1), duration = Secret(1), isActive = empty or W.gcd == true, isOnGCD = not empty and W.gcd or nil }
+		end,
+		GetSpellCharges = function(id)
+			local s = W.spells[id]
+			if s.max > 1 then return { currentCharges = Secret(s.max - s.used), maxCharges = s.max, isActive = s.used > 0 } end
+		end,
+		GetSpellCooldownDuration = function(id, ignoreGCD) check(ignoreGCD == true, "with the global cooldown"); return Duration({ spell = id }) end,
+		GetSpellChargeDuration = function(id) return Duration({ spell = id, charge = true }) end,
+	}
+	env.C_DurationUtil = { CreateDuration = function()
+		return Duration({ SetTimeFromStart = function(s, start, seconds) s.start, s.seconds = start, seconds end })
+	end }
+	env.ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) W.picker.info = info end, GetColorRGB = function() return unpack(W.picker.rgb) end }
 	env.C_SpecializationInfo = { GetSpecialization = function() return W.specIndex or 2 end }
 	env.C_SpellBook = { IsSpellKnown = function(id) return W.known ~= nil and W.known[id] == true end }
 	env.C_Secrets = { ShouldSpellAuraBeSecret = function() return W.secret end }
@@ -125,13 +167,22 @@ local function Load(class, db)
 	W.now, W.timers = 100, {}
 	env.GetTime = function() return W.now end
 	W.wait = function(seconds)
-		W.now = W.now + seconds
-		for t in pairs(W.timers) do if t.at <= W.now then W.timers[t] = nil; t.f() end end
+		local stop = W.now + seconds
+		while true do
+			local first
+			for t in pairs(W.timers) do if t.at <= stop and (not first or t.at < first.at) then first = t end end
+			if not first then break end
+			W.timers[first] = nil
+			W.now = math.max(W.now, first.at)
+			first.f()
+		end
+		W.now = stop
 	end
 	W.hide = Secret
-	env.C_Timer = { NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return {} end,
+	env.C_Timer = { After = function(s, f) W.timers[{ at = W.now + s, f = f }] = true end,
+		NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return {} end,
 		NewTimer = function(s, f) local t = { at = W.now + s, f = f }; function t:Cancel() W.timers[t] = nil end; W.timers[t] = true; return t end }
-	env.InCombatLockdown = function() return W.combat end
+	env.InCombatLockdown = function() return W.combat or false end
 	env.print = function(s) W.prints[#W.prints + 1] = s end
 	env.SlashCmdList = {}
 	-- Opening the game's options panel is restricted in combat, so only registration is here.
@@ -140,10 +191,13 @@ local function Load(class, db)
 
 	env.ShiftwheelDB = db
 	local ns = {}
-	for _, file in ipairs({ "Locale", "Core", "Wheel", "Burst", "Bars", "Mega", "Movers", "Options", "Window", "Minimap", "Events" }) do
-		local chunk = assert(loadfile("Shiftwheel/" .. file .. ".lua"))
-		setfenv(chunk, env)
-		chunk("Shiftwheel", ns)
+	for line in io.lines("Shiftwheel/Shiftwheel.toc") do
+		local file = line:match("^(%w+%.lua)%s*$")
+		if file then
+			local chunk = assert(loadfile("Shiftwheel/" .. file))
+			setfenv(chunk, env)
+			chunk("Shiftwheel", ns)
+		end
 	end
 	W.env, W.ns = env, ns
 	function W.fire(event, ...)
@@ -161,8 +215,10 @@ local function Up(f, name)
 		if n == name then return v end
 	end
 end
-local function Start(db)
+local function Start(db, setup)
 	local W = Load("DRUID", db)
+	if setup then setup(W) end
+	W.fire("SPELLS_CHANGED"); W.wait(0) -- before the saved settings
 	W.fire("ADDON_LOADED", "Shiftwheel")
 	W.fire("PLAYER_ENTERING_WORLD")
 	local ns = W.ns
@@ -583,6 +639,8 @@ test("other classes load nothing", function()
 	check(next(W.events) == nil and next(W.edit) == nil and not W.env.ShiftwheelWheel, "loaded")
 	W.env.Shiftwheel_OnAddonCompartmentClick()
 end)
+
+dofile("tests/lights.lua")({ check = check, test = test, Start = Start, Up = Up, Find = Find })
 
 local failed = 0
 for _, t in ipairs(tests) do
