@@ -21,6 +21,9 @@ ns.defaults = {
 	lightsShow_nature = true, lightsShow_inc = true, lightsShow_ecl = true,
 	lightsReadyAnim = true, lightsBreathe = true, lightsBreathing = 0.5, lightsLine = true, lightsLineOpacity = 1,
 	lightsRunning = true, lightsCombatOnly = false,
+	-- Range marks over enemies: off, pvp (arenas and battlegrounds) or all.
+	rangeMarks = "all", rangeSpell = "cyclone", rangeSize = 36, rangeHeight = 6, rangeOpacity = 1, rangeColor = "a8ffe4",
+	rangeSpin = true, rangePop = true,
 	-- Bars. perSpec: each specialization has its own. values: auto, number, percent, both or none.
 	perSpec = true, barsShown = true, barsScale = 1.1, barsX = 0, barsY = -200, values = "auto",
 	barStyle = "gloss", inactive = 0.55,

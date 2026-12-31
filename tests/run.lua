@@ -44,6 +44,9 @@ local function Load(class, db)
 		function impl.GetFrameLevel(s) return s.level or 1 end
 		function impl.SetShown(s, v) local was = s.shown; s.shown = v; if was and not v and s.scripts.OnHide then s.scripts.OnHide(s) end end
 		function impl.SetAlpha(s, v) s.alpha = W.reveal(v) end
+		function impl.SetAlphaFromBoolean(s, v, yes, no) s.alpha = W.reveal(v) and yes or no end
+		function impl.SetParent(s, p) s.parent = p end
+		function impl.GetParent(s) return s.parent end
 		function impl.SetScale(s, v) s.scale = v end
 		function impl.GetScale(s) return s.scale end
 		function impl.SetText(s, v) s.text = W.reveal(v) end
@@ -156,13 +159,35 @@ local function Load(class, db)
 		GetSpellCooldownDuration = function(id, ignoreGCD) check(ignoreGCD == true, "with the global cooldown"); return Duration({ spell = id }) end,
 		GetSpellChargeDuration = function(id) return Duration({ spell = id, charge = true }) end,
 	}
+	-- Enemies for the range marks, by unit: player, dead, friend, distance. W.target is a unit.
+	W.units = {}
+	env.C_Spell.IsSpellInRange = function(id, unit)
+		if unit == "target" then unit = W.target end
+		if W.unknown then return nil end
+		local reach = ({ [33786] = 20, [339] = 35, [78675] = 40, [106839] = 13 })[id] + (W.known[197524] and 5 or 0)
+		local answer = W.units[unit].distance <= reach
+		if W.hideRange then return Secret(answer) end
+		return answer
+	end
+	env.C_NamePlate = { GetNamePlateForUnit = function(unit) return W.units[unit] and W.units[unit].plate end }
+	env.UnitCanAttack = function(_, unit) return not W.units[unit].friend end
+	env.UnitExists = function(unit) return unit ~= "target" or W.target ~= nil end
+	env.UnitIsPlayer = function(unit) return W.units[unit].player == true end
+	env.UnitIsDeadOrGhost = function(unit) return W.units[unit].dead == true end
+	env.UnitIsUnit = function(a, b) check(not W.noCompare, "compared"); return a == "target" and W.target == b end
+	env.IsInInstance = function() return W.instance ~= nil, W.instance or "none" end
+	W.plate = function(unit, info)
+		info.plate = Widget("NamePlate"); W.units[unit] = info; W.fire("NAME_PLATE_UNIT_ADDED", unit)
+	end
+	W.unplate = function(unit) W.fire("NAME_PLATE_UNIT_REMOVED", unit); W.units[unit] = nil end
 	env.C_DurationUtil = { CreateDuration = function()
 		return Duration({ SetTimeFromStart = function(s, start, seconds) s.start, s.seconds = start, seconds end })
 	end }
 	env.ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) W.picker.info = info end, GetColorRGB = function() return unpack(W.picker.rgb) end }
 	env.C_SpecializationInfo = { GetSpecialization = function() return W.specIndex or 2 end }
 	env.C_SpellBook = { IsSpellKnown = function(id) return W.known ~= nil and W.known[id] == true end }
-	env.C_Secrets = { ShouldSpellAuraBeSecret = function() return W.secret end }
+	env.C_Secrets = { ShouldSpellAuraBeSecret = function() return W.secret end,
+		CanCompareUnitTokens = function() return not W.noCompare end }
 	env.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return W.auras and W.auras[id] end }
 	W.now, W.timers = 100, {}
 	env.GetTime = function() return W.now end
@@ -180,7 +205,7 @@ local function Load(class, db)
 	end
 	W.hide = Secret
 	env.C_Timer = { After = function(s, f) W.timers[{ at = W.now + s, f = f }] = true end,
-		NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return {} end,
+		NewTicker = function(_, f) W.ticks[#W.ticks + 1] = f; return { Cancel = function() for i, g in ipairs(W.ticks) do if g == f then table.remove(W.ticks, i) end end end } end,
 		NewTimer = function(s, f) local t = { at = W.now + s, f = f }; function t:Cancel() W.timers[t] = nil end; W.timers[t] = true; return t end }
 	env.InCombatLockdown = function() return W.combat or false end
 	env.print = function(s) W.prints[#W.prints + 1] = s end
@@ -632,7 +657,7 @@ test("every texture exists", function()
 			assert(io.open("Shiftwheel/Media/" .. n .. "_" .. side .. ".tga")):close()
 		end
 	end
-	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "chain", "regen", "arrow", "mega_glow" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
+	for _, n in ipairs({ "bar_gloss", "bar_neon", "flames", "ring", "streaks", "sun", "moon", "bark", "chain", "regen", "arrow", "mega_glow", "swirl", "swirl_spin" }) do assert(io.open("Shiftwheel/Media/" .. n .. ".tga")):close() end
 end)
 test("other classes load nothing", function()
 	local W = Load("MAGE")
@@ -641,6 +666,7 @@ test("other classes load nothing", function()
 end)
 
 dofile("tests/lights.lua")({ check = check, test = test, Start = Start, Up = Up, Find = Find })
+dofile("tests/range.lua")({ check = check, test = test, Start = Start, Up = Up, Find = Find })
 
 local failed = 0
 for _, t in ipairs(tests) do

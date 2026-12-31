@@ -248,7 +248,7 @@ local function Build()
 	local close = Button(window, L.CLOSE, 64, 24, function() window:Hide() end)
 	close:SetPoint("TOPRIGHT", -PAD, -14)
 
-	for i, name in ipairs({ L.TAB_MAIN, L.TAB_LIGHTS }) do
+	for i, name in ipairs({ L.TAB_MAIN, L.TAB_LIGHTS, L.TAB_RANGE }) do
 		local page = CreateFrame("Frame", nil, window)
 		page:SetAllPoints()
 		pages[i] = page
@@ -263,6 +263,7 @@ local function Build()
 		end
 	end
 	ns.BuildLightsPage(pages[2], PAD, WIDTH - PAD - COLUMN)
+	ns.BuildRangePage(pages[3], PAD, WIDTH - PAD - COLUMN)
 
 	local left = { parent = pages[1], x = PAD, y = -44 }
 	Header(left, L.WHEEL)
@@ -318,7 +319,7 @@ local function Build()
 	Slider(right, "spacing", 0, 30, 1, "%.0f", 1)
 end
 
--- For LightsPage.lua.
+-- For LightsPage.lua and RangePage.lua.
 ns.ui = { COLUMN = COLUMN, GOLD = GOLD, refreshers = refreshers, Fill = Fill, Text = Text, Tooltip = Tooltip, Button = Button,
 	Row = Row, Header = Header, Check = Check, CheckButton = CheckButton, Choice = Choice, Slider = Slider, Buttons = Buttons }
 

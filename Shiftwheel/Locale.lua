@@ -66,6 +66,16 @@ ns.L = {
 	lights_recharge = "Recharging", lights_ready = "Comes back", lights_run = "Running", lights_burst = "Burst ready",
 	OTHER_SPEC = "The burst lights show in Balance only. You can still use the previews.",
 
+	TAB_RANGE = "Range marks", RANGE = "Who is in range",
+	rangeMarks = "Mark the enemies in range", range_off = "Off", range_pvp = "Arena and BG", range_all = "Everywhere",
+	RANGE_WHO = "Marks enemy players. Outside arenas and battlegrounds, it also marks your target, so you can try it on a training dummy.",
+	rangeSpell = "Range of this spell", rangeSpell_TIP = "The game itself answers whether the spell reaches.",
+	range_cyclone = "Cyclone", range_roots = "Roots", range_beam = "Solar Beam", range_skull = "Skull Bash",
+	RANGE_UNKNOWN = "You do not know this spell right now, so nothing is marked.",
+	RANGE_LIMITS = "The marks sit on enemy nameplates, so those must be on (V key by default) and the enemy must be on screen. In range does not mean in line of sight: an enemy behind a pillar is marked too.",
+	rangeSize = "Size", rangeHeight = "Height above the nameplate", rangeOpacity = "Opacity", rangeColor = "Color",
+	rangeSpin = "Spin", rangePop = "Pop when an enemy comes into range",
+
 	MOVE_HINT = "Drag to move, scroll to resize",
 	LOCKED = "Position locked.", UNLOCKED = "Drag the blue boxes, scroll to resize, then type /shiftwheel lock.",
 	RESET = "All settings reset.",

@@ -226,7 +226,7 @@ test("the options window works in combat", function()
 	end
 	local tab = Find(window, "Burst lights")[1]; tab.scripts.OnClick(tab)
 	check(Visible("Space below the mega bar") == 1 and Visible("Left and right") == 0, "only the settings of this layout")
-	Click("Off"); check(not W.env.ShiftwheelLights.shown, "off"); W.ns.PreviewLights("burst"); check(not W.env.ShiftwheelLights.shown, "off stays off")
+	local off = Find(window, "Off")[2]; off.scripts.OnClick(off); check(not W.env.ShiftwheelLights.shown, "off"); W.ns.PreviewLights("burst"); check(not W.env.ShiftwheelLights.shown, "off stays off")
 	W.cmd("status"); W.cmd("reset"); check(W.db.lights == "halo" and W.db.lightsShow_ecl, "reset")
 end)
 test("Frame and Crown sit under the mega bar, whatever its size", function()
