@@ -31,10 +31,7 @@ There are three layouts: Halo (a ring around your character), Frame (the edges o
 
 **Tests:** `lua5.1 tests/run.lua` from the root runs the add-on against a fake WoW API. It does not replace a check in the game.
 
-<<<<<<< HEAD
 **Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow). `python3 tools/bake_lights.py Shiftwheel` draws those of the burst lights, and `python3 tools/bake_range.py Shiftwheel` the swirl of the range marks.
-=======
-**Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow). `python3 tools/bake_lights.py Shiftwheel` draws those of the burst lights.
 
 ## Releases
 
@@ -45,4 +42,3 @@ There are three layouts: Halo (a ring around your character), Frame (the edges o
 If one site fails, use **Re-run failed jobs** in the Actions tab: the other site does not get the version twice.
 
 This needs two repository secrets, `CF_API_TOKEN` ([CurseForge](https://wow.curseforge.com/account/api-tokens)) and `WAGO_API_TOKEN` ([Wago Addons](https://addons.wago.io/account/apikeys)), and the ids `X-Curse-Project-ID` and `X-Wago-ID` in the TOC. A new add-on is published by hand once, to get its ids.
->>>>>>> origin/main
