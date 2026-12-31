@@ -60,6 +60,7 @@ local function ApplyAll()
 	ns.ApplyMega()
 	ns.ApplyLights()
 	ns.RefreshLights(true)
+	ns.ApplyRange()
 	ns.PlaceMinimapButton()
 end
 ns.ApplyAll = ApplyAll
@@ -98,7 +99,7 @@ local commands = {
 	lock = function() ns.SetMoving(false); Print(L.LOCKED) end,
 	reset = ns.Reset,
 	options = function() ns.ToggleOptions() end,
-	status = function() ns.PrintLights() end,
+	status = function() ns.PrintLights(); ns.PrintRange() end,
 }
 commands[""], commands.unlock = commands.options, commands.move
 for _, dock in ipairs({ "left", "right", "top", "bottom", "float" }) do

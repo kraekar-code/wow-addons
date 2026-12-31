@@ -35,6 +35,7 @@ function handlers.PLAYER_ENTERING_WORLD()
 	ns.inCombat = InCombatLockdown()
 	ns.ApplyLights()
 	ns.RefreshLights(true)
+	ns.ApplyRange()
 	-- The server sends few updates for resources of inactive forms, so resync
 	-- everything twice a second.
 	ticker = ticker or C_Timer.NewTicker(0.5, function()
@@ -80,6 +81,9 @@ function handlers.PLAYER_REGEN_ENABLED() ns.inCombat = false; ns.QueueLights() e
 for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELLS_CHANGED" }) do
 	handlers[event] = function() ns.QueueLights() end
 end
+function handlers.NAME_PLATE_UNIT_ADDED(unit) ns.OnPlateAdded(unit) end
+function handlers.NAME_PLATE_UNIT_REMOVED(unit) ns.OnPlateRemoved(unit) end
+function handlers.PLAYER_TARGET_CHANGED() ns.RefreshRange() end
 -- The lights are sized from the screen.
 function handlers.UI_SCALE_CHANGED()
 	ns.ApplyLights()

@@ -1,8 +1,8 @@
 ## Interface: 120107
 ## Title: Shiftwheel
-## Notes: Your druid form, resources and burst cooldowns at a glance.
+## Notes: Your druid form, resources, burst cooldowns and Cyclone range at a glance.
 ## Author: Nat
-## Version: 1.0.3
+## Version: 1.1.0
 ## IconTexture: Interface\AddOns\Shiftwheel\Media\icon
 ## SavedVariables: ShiftwheelDB
 ## AddonCompartmentFunc: Shiftwheel_OnAddonCompartmentClick
@@ -18,9 +18,11 @@ Mega.lua
 Shapes.lua
 Lights.lua
 Cooldowns.lua
+Range.lua
 Movers.lua
 Options.lua
 Window.lua
 LightsPage.lua
+RangePage.lua
 Minimap.lua
 Events.lua
