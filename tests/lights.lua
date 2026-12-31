@@ -163,6 +163,8 @@ test("size, opacity and palettes", function()
 	local core = W.spell.nature.pieces[1].core
 	local width = core.width
 	W.ns.Set("lightsHaloSize", 1.5); check(math.abs(core.width - width * 1.5) < 0.01, "size")
+	W.ns.Set("lightsHaloSize", 0.15); check(math.abs(core.height - 900 * 0.31 * 0.15 * 1.2343) < 0.1, "as small as the character")
+	W.ns.Set("lightsHaloWidth", "heavy"); check(core.texture:find("left_heavy$"), "thick when small")
 	W.ns.Set("lightsHaloWidth", "bold"); check(core.texture:find("left_bold$"), "thickness")
 	W.ns.Set("lightsOpacity", 0.5); check(W.env.ShiftwheelLights.alpha == 0.5, "opacity")
 	W.ns.Set("lightsGlow", 0); check(W.spell.nature.pieces[1].glow.alpha == 0, "glow")

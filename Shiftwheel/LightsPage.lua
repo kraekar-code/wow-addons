@@ -76,8 +76,8 @@ local function LayoutSettings(column)
 	local lowest = column.y
 	for layout, build in pairs({
 		halo = function(c)
-			Slider(c, "lightsHaloSize", 0.5, 1.5, 0.05, "%.0f%%", 100)
-			Choice(c, "lightsHaloWidth", { "thin", "normal", "bold" }, "width_")
+			Slider(c, "lightsHaloSize", 0.15, 1.5, 0.05, "%.0f%%", 100)
+			Choice(c, "lightsHaloWidth", { "thin", "normal", "bold", "heavy" }, "width_")
 			Slider(c, "lightsHaloX", -400, 400, 5, "%.0f", 1)
 			Slider(c, "lightsHaloY", -300, 300, 5, "%.0f", 1)
 		end,

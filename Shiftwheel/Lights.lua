@@ -244,10 +244,11 @@ linkBreath:SetLooping("BOUNCE")
 local function Arc(side, charge)
 	local name = side .. (charge or "")
 	local core = name .. "_" .. ShiftwheelDB.lightsHaloWidth
+	local glow = name .. (ShiftwheelDB.lightsHaloWidth == "heavy" and "_glow_heavy" or "_glow")
 	local box, radius = RingBox(core)
 	return {
 		box = box, texture = MEDIA .. core, vertical = side ~= "top",
-		glowBox = RingBox(name .. "_glow"), glowTexture = MEDIA .. name .. "_glow",
+		glowBox = RingBox(glow), glowTexture = MEDIA .. glow,
 		arc = name,
 		-- The wave grows from the middle of the ring.
 		scale = { 1.16, 1.16 }, origin = { "CENTER", -SHAPES[core][1] * radius, -SHAPES[core][2] * radius },

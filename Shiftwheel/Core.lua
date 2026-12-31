@@ -13,7 +13,7 @@ ns.defaults = {
 	minimapShown = true, minimapAngle = 150,
 	-- Bar across the top of the screen: off, band, center or light.
 	mega = "light", megaHeight = 24, megaText = true, megaPoints = true, megaPulse = true,
-	-- Burst lights: off, halo, frame or crown. lightsHaloWidth: thin, normal or bold.
+	-- Burst lights: off, halo, frame or crown. lightsHaloWidth: thin, normal, bold or heavy.
 	lights = "halo", lightsHaloSize = 1, lightsHaloWidth = "normal", lightsHaloX = 0, lightsHaloY = 0,
 	lightsFrameSize = 14, lightsCrownSize = 18, lightsGap = 3,
 	lightsOpacity = 1, lightsGlow = 0.8, lightsRecharge = 0.4, lightsTrack = 0.6,

@@ -44,7 +44,7 @@ ns.L = {
 	nature = "Force of Nature", inc = "Incarnation", ecl = "Eclipse",
 	lights = "Where the burst lights are", lights_TIP = "Halo is a ring around your character. Frame lights the edges of the screen. Crown is one band across the top.",
 	lights_off = "Off", lights_halo = "Halo", lights_frame = "Frame", lights_crown = "Crown",
-	lightsHaloSize = "Size", lightsHaloWidth = "Thickness", width_thin = "Thin", width_normal = "Normal", width_bold = "Bold",
+	lightsHaloSize = "Size", lightsHaloWidth = "Thickness", width_thin = "Thin", width_normal = "Normal", width_bold = "Bold", width_heavy = "Heavy",
 	lightsHaloX = "Left and right", lightsHaloY = "Up and down", lightsFrameSize = "Thickness", lightsCrownSize = "Thickness",
 	lightsGap = "Space below the mega bar", lightsGap_TIP = "Counts from the top of the screen when the mega bar is off.",
 	LIGHTS_LAYOUT = "Layout", LIGHTS_LOOK = "Look",

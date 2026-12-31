@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 out = sys.argv[1]
-THICKNESS = {"thin": 0.030, "normal": 0.051, "bold": 0.082}
+THICKNESS = {"thin": 0.030, "normal": 0.051, "bold": 0.082, "heavy": 0.15}  # heavy is for a small ring
 # Angles of each piece, and whether it is taller than wide. 1 is the charge that fills first.
 ARCS = {
     "left": (143, 217, True), "right": (-37, 37, True), "top": (53, 127, False),
@@ -52,14 +52,14 @@ def shrink(alpha, size):
     return np.asarray(Image.fromarray((alpha * 255).astype("uint8")).resize(size, Image.BOX)) / 255
 
 
-def light(a, b, box, size):
-    """Glow of an arc: distance to it, turned into light."""
+def light(a, b, box, size, inner):
+    """Glow of an arc: distance to it, turned into light. inner: half of its thickness."""
     x, y = grid(box, size, 1)
     th = np.degrees(np.arctan2(y, x))
     middle = (a + b) / 2
     off = (th - middle + 180) % 360 - 180
     near = np.radians(middle + np.clip(off, -(b - a) / 2, (b - a) / 2))
-    d = np.maximum(np.hypot(x - np.cos(near), y - np.sin(near)) - 0.02, 0)
+    d = np.maximum(np.hypot(x - np.cos(near), y - np.sin(near)) - inner, 0)
     return (0.75 * np.exp(-d / 0.028) + 0.35 * np.exp(-d / 0.07)) * np.clip((MARGIN - d) / 0.08, 0, 1)
 
 
@@ -78,16 +78,18 @@ for name, (a, b, up) in ARCS.items():
         box = bounds(a, b, thick)
         save(f"{name}_{kind}", shrink(inside(*grid(box, size, 4), a, b, thick), size))
         shape(f"{name}_{kind}", box)
-    x0, y0, x1, y1 = bounds(a, b, 0.04)
-    box = (x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN)
     size = (128, 256) if up else (256, 128)
-    save(f"{name}_glow", light(a, b, box, size))
-    shape(f"{name}_glow", box)
+    # The heavy arc would cover the light of the others.
+    for glow, inner in {"glow": 0.02, "glow_heavy": 0.065}.items():
+        x0, y0, x1, y1 = bounds(a, b, 2 * inner)
+        box = (x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN)
+        save(f"{name}_{glow}", light(a, b, box, size, inner))
+        shape(f"{name}_{glow}", box)
 
 # Mask of the progress: the half below the middle of the ring. It covers the glow at any angle.
-box = (-1.25, -1.25, 1.25, 1.25)
+box = (-1.3, -1.3, 1.3, 1.3)
 _, y = grid(box, (512, 512), 1)
-save("half", np.clip(0.5 - y / (2.5 / 512) / 2, 0, 1))
+save("half", np.clip(0.5 - y / (2.6 / 512) / 2, 0, 1))
 shape("half", box)
 
 # White line that closes the ring between the arcs.
