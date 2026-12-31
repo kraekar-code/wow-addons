@@ -31,4 +31,18 @@ There are three layouts: Halo (a ring around your character), Frame (the edges o
 
 **Tests:** `lua5.1 tests/run.lua` from the root runs the add-on against a fake WoW API. It does not replace a check in the game.
 
+<<<<<<< HEAD
 **Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow). `python3 tools/bake_lights.py Shiftwheel` draws those of the burst lights, and `python3 tools/bake_range.py Shiftwheel` the swirl of the range marks.
+=======
+**Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow). `python3 tools/bake_lights.py Shiftwheel` draws those of the burst lights.
+
+## Releases
+
+1. In a pull request, raise `## Version` in the add-on's TOC and describe it under the same number in `changelogs/<AddOn>.md`. Players see that text.
+2. Merging it into `main` prepares a [draft release](https://github.com/kraekar-code/wow-addons/releases) with the zip. Nothing is public yet: install that zip and test it in the game.
+3. Press **Publish release** on the draft. GitHub sends the version to CurseForge and Wago Addons. A version that contains `beta` or `alpha` goes out as such.
+
+If one site fails, use **Re-run failed jobs** in the Actions tab: the other site does not get the version twice.
+
+This needs two repository secrets, `CF_API_TOKEN` ([CurseForge](https://wow.curseforge.com/account/api-tokens)) and `WAGO_API_TOKEN` ([Wago Addons](https://addons.wago.io/account/apikeys)), and the ids `X-Curse-Project-ID` and `X-Wago-ID` in the TOC. A new add-on is published by hand once, to get its ids.
+>>>>>>> origin/main
