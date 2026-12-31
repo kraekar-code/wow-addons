@@ -2,7 +2,7 @@
 
 Writes Shiftwheel/Media/Lights/*.tga and Shiftwheel/Shapes.lua. Textures are white and
 tinted in the game. A status bar crops its picture in a straight line, so the
-progress of an arc is drawn with slices of it, turned into place in the game.
+progress of an arc is its whole picture under a mask that turns around the ring.
 Lengths are in ring radii, x to the right and y up, from the middle of the ring.
 """
 import sys
@@ -18,7 +18,6 @@ ARCS = {
     "top1": (92.5, 127, False), "top2": (53, 87.5, False),
 }
 MARGIN = 0.2
-SLICES = 24  # in a whole arc, half of it in one charge
 
 
 def grid(box, size, ss):
@@ -85,22 +84,11 @@ for name, (a, b, up) in ARCS.items():
     save(f"{name}_glow", light(a, b, box, size))
     shape(f"{name}_glow", box)
 
-# Slices at the top of the ring. Added side by side, their edges sum to full light,
-# so no seam shows. The box is square with room to turn.
-for name, step in {"slice": 74 / SLICES, "slice_half": 34.5 / (SLICES / 2)}.items():
-    side = 0.12
-    box = (-side / 2, 1 - side / 2, side / 2, 1 + side / 2)
-    for kind, thick in THICKNESS.items():
-        save(f"{name}_{kind}", shrink(inside(*grid(box, (64, 64), 8), 90 - step / 2, 90 + step / 2, thick), (64, 64)))
-        shape(f"{name}_{kind}", box)
-# The glow has half as many slices, each fading into the next one.
-step, side = 74 / (SLICES / 2), 0.52
-box = (-side / 2, 1 - side / 2, side / 2, 1 + side / 2)
-x, y = grid(box, (128, 128), 1)
-d = np.maximum(np.abs(np.hypot(x, y) - 1) - 0.02, 0)
-off = np.abs(np.degrees(np.arctan2(y, x)) - 90) / step
-save("slice_glow", (0.75 * np.exp(-d / 0.028) + 0.35 * np.exp(-d / 0.07)) * np.clip((MARGIN - d) / 0.08, 0, 1) * np.clip(1 - off, 0, 1))
-shape("slice_glow", box)
+# Mask of the progress: the half below the middle of the ring. It covers the glow at any angle.
+box = (-1.25, -1.25, 1.25, 1.25)
+_, y = grid(box, (512, 512), 1)
+save("half", np.clip(0.5 - y / (2.5 / 512) / 2, 0, 1))
+shape("half", box)
 
 # White line that closes the ring between the arcs.
 box = (-1.2, -1.2, 1.2, 1.2)
@@ -125,9 +113,9 @@ with open(f"{out}/Shapes.lua", "w") as f:
     f.write("-- every texture of the ring, in ring radii.\nlocal _, ns = ...\n\nns.SHAPES = {\n")
     for name, v in shapes.items():
         f.write("\t%s = { %s },\n" % (name, ", ".join("%g" % n for n in v)))
-    f.write("}\n\n-- Where each arc starts and ends when it fills, in degrees, and its slices.\nns.ARCS = {\n")
+    f.write("}\n\n-- Where each arc starts and ends when it fills, in degrees.\nns.ARCS = {\n")
     for name, (a, b, _) in ARCS.items():
         # Upward on the sides, from left to right at the top.
         start, stop = (a, b) if name.startswith("right") else (b, a)
-        f.write("\t%s = { %g, %g, %d },\n" % (name, start, stop, SLICES / 2 if name[-1] in "12" else SLICES))
+        f.write("\t%s = { %g, %g },\n" % (name, start, stop))
     f.write("}\n")

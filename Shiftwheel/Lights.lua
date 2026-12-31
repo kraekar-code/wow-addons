@@ -80,43 +80,41 @@ local function Put(region, box)
 	region:SetSize(box[4], box[5])
 end
 
--- Fades slice i of n in while the time goes through it, or out from the end.
--- Shared by every arc, so each curve is made once.
-local curves = {}
-local function SliceCurve(i, n, drain)
-	local id = (drain and -1 or 1) * (n * 100 + i)
-	if not curves[id] then
-		local curve = C_CurveUtil.CreateCurve()
-		curve:SetType(Enum.LuaCurveType.Linear)
-		local from, to = (i - 1) / n, i / n
-		if drain then from, to = 1 - to, 1 - from end
-		local before, after = drain and 1 or 0, drain and 0 or 1
-		if from > 0 then curve:AddPoint(0, before) end
-		curve:AddPoint(from, before)
-		curve:AddPoint(to, after)
-		if to < 1 then curve:AddPoint(1, after) end
-		curves[id] = curve
-	end
-	return curves[id]
-end
-
--- Redraws the arcs in progress. Times can be secret, so each slice gives its curve
--- to the duration object and hands the result to SetAlpha, unread. It runs only
--- while an arc of the ring recharges or drains, and stops with the lights hidden.
-local STEP = 0.05
-local moving, age = {}, 0
+-- Turns the edge of an arc along its curve. Times can be secret, so a curve gives the
+-- angle to the duration object and the result goes to SetRotation, unread. It runs
+-- only while an arc of the ring recharges or drains, and stops with the lights hidden.
+local moving = {}
 local driver = CreateFrame("Frame", nil, root)
 driver:Hide()
-driver:SetScript("OnUpdate", function(_, elapsed)
-	age = age + elapsed
-	if age < STEP then return end
-	age = 0
+driver:SetScript("OnUpdate", function()
 	for progress in pairs(moving) do progress.Draw() end
 end)
 
--- Progress of a piece: a bar of the game when it is straight, slices when it is an arc.
+-- The mask shows the half of the ring clockwise from its angle, or the other half
+-- once turned around. It goes a little past both ends, to hide or show them whole.
+local PAST = 0.6
+local turns = {}
+local function TurnCurve(arc, drain)
+	local id = arc .. (drain and "-" or "+")
+	if not turns[id] then
+		local from, to = unpack(ARCS[arc])
+		local way = to > from and 1 or -1
+		from, to = from - way * PAST, to + way * PAST
+		if way < 0 then from, to = from + 180, to + 180 end
+		if drain then from, to = to, from end
+		local curve = C_CurveUtil.CreateCurve()
+		curve:SetType(Enum.LuaCurveType.Linear)
+		curve:AddPoint(0, math.rad(from))
+		curve:AddPoint(1, math.rad(to))
+		turns[id] = curve
+	end
+	return turns[id]
+end
+
+-- Progress of a piece: a bar of the game when it is straight, a turning mask over
+-- the whole picture when it is an arc.
 local function CreateProgress(parent, level, blend)
-	local progress = { slices = {} }
+	local progress = {}
 	local bar = CreateFrame("StatusBar", nil, parent)
 	bar:SetFrameLevel(level)
 	bar:SetMinMaxValues(0, 1)
@@ -126,51 +124,39 @@ local function CreateProgress(parent, level, blend)
 	ring:SetFrameLevel(level)
 	ring:SetAllPoints()
 	ring:Hide()
-	progress.bar, progress.ring = bar, ring
-	local count
+	local picture = Texture(ring, "ARTWORK", 0, blend)
+	local mask = ring:CreateMaskTexture()
+	mask:SetTexture(MEDIA .. "half", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	picture:AddMaskTexture(mask)
+	progress.bar, progress.ring, progress.picture, progress.mask = bar, ring, picture, mask
+	local arc
 
 	function progress.PlaceBar(box, texture, vertical, r, g, b, a)
 		progress.Stop()
-		count = nil
+		arc = nil
 		Put(bar, box)
 		bar:SetStatusBarTexture(texture)
 		bar:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
 		if blend then bar:GetStatusBarTexture():SetBlendMode("ADD") end
 		bar:SetStatusBarColor(r, g, b, a)
 	end
-	function progress.PlaceArc(arc, name, r, g, b, a)
+	function progress.PlaceArc(name, box, texture, r, g, b, a)
 		progress.Stop()
-		local first, last, n = unpack(ARCS[arc])
-		if name == "slice_glow" then n = n / 2 end
-		local _, radius = RingBox(name)
-		local size, db = SHAPES[name][3] * radius, ShiftwheelDB
-		count = n
-		for i = 1, n do
-			local slice = progress.slices[i]
-			if not slice then
-				-- Added light, so that the edges of two slices make one whole.
-				slice = Texture(ring, "ARTWORK", 0, true)
-				progress.slices[i] = slice
-			end
-			local angle = math.rad(first + (last - first) * (i - 0.5) / n)
-			slice:SetTexture(MEDIA .. name)
-			slice:SetVertexColor(r * a, g * a, b * a)
-			slice:SetRotation(angle - math.pi / 2)
-			Put(slice, { "CENTER", db.lightsHaloX + math.cos(angle) * radius, db.lightsHaloY + math.sin(angle) * radius, size, size })
-		end
-		for i, slice in ipairs(progress.slices) do slice:SetShown(i <= n) end
+		arc = name
+		Put(picture, box)
+		picture:SetTexture(texture)
+		picture:SetVertexColor(r, g, b, a)
+		Put(mask, (RingBox("half")))
 	end
 	function progress.Draw()
-		for i = 1, count do
-			progress.slices[i]:SetAlpha(progress.duration:EvaluateElapsedPercent(SliceCurve(i, count, progress.drain)))
-		end
+		mask:SetRotation(progress.duration:EvaluateElapsedPercent(TurnCurve(arc, progress.drain)))
 	end
 	-- drain: it empties, otherwise it fills.
 	function progress.Start(duration, drain)
 		progress.duration, progress.drain = duration, drain
-		bar:SetShown(not count)
-		ring:SetShown(count ~= nil)
-		if count then
+		bar:SetShown(not arc)
+		ring:SetShown(arc ~= nil)
+		if arc then
 			moving[progress] = true
 			driver:Show()
 			progress.Draw()
@@ -262,7 +248,7 @@ local function Arc(side, charge)
 	return {
 		box = box, texture = MEDIA .. core, vertical = side ~= "top",
 		glowBox = RingBox(name .. "_glow"), glowTexture = MEDIA .. name .. "_glow",
-		arc = name, slice = (charge and "slice_half_" or "slice_") .. ShiftwheelDB.lightsHaloWidth,
+		arc = name,
 		-- The wave grows from the middle of the ring.
 		scale = { 1.16, 1.16 }, origin = { "CENTER", -SHAPES[core][1] * radius, -SHAPES[core][2] * radius },
 	}
@@ -331,7 +317,7 @@ local function ApplySpell(spell)
 			Put(piece.glow, look.glowBox)
 			piece.glow:SetTexture(look.glowTexture)
 			if look.arc then
-				piece.fill.PlaceArc(look.arc, look.slice, r, g, b, db.lightsRecharge)
+				piece.fill.PlaceArc(look.arc, look.box, look.texture, r, g, b, db.lightsRecharge)
 			else
 				piece.fill.PlaceBar(look.box, look.texture, look.vertical, r, g, b, db.lightsRecharge)
 			end
@@ -350,8 +336,8 @@ local function ApplySpell(spell)
 			if i == 1 then
 				local whole = two and Piece(spell.side) or look
 				if whole.arc then
-					spell.run.PlaceArc(whole.arc, whole.slice, 1, 1, 1, 1)
-					spell.runGlow.PlaceArc(whole.arc, "slice_glow", r, g, b, db.lightsGlow)
+					spell.run.PlaceArc(whole.arc, whole.box, whole.texture, 1, 1, 1, 1)
+					spell.runGlow.PlaceArc(whole.arc, whole.glowBox, whole.glowTexture, r, g, b, db.lightsGlow)
 				else
 					spell.run.PlaceBar(whole.box, whole.texture, whole.vertical, 1, 1, 1, 1)
 					spell.runGlow.PlaceBar(whole.runBox, whole.runTexture, whole.vertical, r, g, b, db.lightsGlow)

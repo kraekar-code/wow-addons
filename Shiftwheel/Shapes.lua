@@ -31,23 +31,17 @@ ns.SHAPES = {
 	top2_normal = { 0.3298, 0.9014, 0.5747, 0.2463 },
 	top2_bold = { 0.3342, 0.903, 0.5847, 0.2741 },
 	top2_glow = { 0.3283, 0.9008, 0.9711, 0.6364 },
-	slice_thin = { 0, 1, 0.12, 0.12 },
-	slice_normal = { 0, 1, 0.12, 0.12 },
-	slice_bold = { 0, 1, 0.12, 0.12 },
-	slice_half_thin = { 0, 1, 0.12, 0.12 },
-	slice_half_normal = { 0, 1, 0.12, 0.12 },
-	slice_half_bold = { 0, 1, 0.12, 0.12 },
-	slice_glow = { 0, 1, 0.52, 0.52 },
+	half = { 0, 0, 2.5, 2.5 },
 	link = { 0, 0, 2.4, 2.4 },
 }
 
--- Where each arc starts and ends when it fills, in degrees, and its slices.
+-- Where each arc starts and ends when it fills, in degrees.
 ns.ARCS = {
-	left = { 217, 143, 24 },
-	right = { -37, 37, 24 },
-	top = { 127, 53, 24 },
-	right1 = { -37, -2.5, 12 },
-	right2 = { 2.5, 37, 12 },
-	top1 = { 127, 92.5, 12 },
-	top2 = { 87.5, 53, 12 },
+	left = { 217, 143 },
+	right = { -37, 37 },
+	top = { 127, 53 },
+	right1 = { -37, -2.5 },
+	right2 = { 2.5, 37 },
+	top1 = { 127, 92.5 },
+	top2 = { 87.5, 53 },
 }

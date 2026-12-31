@@ -61,45 +61,33 @@ test("the running spell drains, then shows its charges again", function()
 	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", newproxy(false)); W.wait(0)
 	W.fire("PLAYER_DEAD"); W.wait(0); check(not On(W.spell.inc.run) and not On(s.run), "death")
 end)
--- Alpha of every slice shown, then their angles from the middle of the ring.
-local function Slices(progress)
-	local alphas, angles = {}, {}
-	for _, slice in ipairs(progress.slices) do
-		if slice.shown then
-			alphas[#alphas + 1] = slice.alpha
-			angles[#angles + 1] = math.deg(math.atan2(slice.point[5], slice.point[4]))
-		end
-	end
-	return alphas, angles
+-- Where the edge of an arc is, in degrees, and whether it shows what is before or after it.
+local function Edge(progress)
+	check(progress.picture.mask == progress.mask, "masked")
+	return math.deg(progress.mask.rotation)
 end
-local function Sum(t) local n = 0; for _, v in ipairs(t) do n = n + v end; return n end
-test("in Halo the progress follows the curve, with secret times", function()
+local function Near(a, b) return math.abs(a - b) < 0.7 end
+test("in Halo the progress follows the curve in one piece, with secret times", function()
 	local W = Start({ lightsRunning = false })
 	local driver
 	for _, f in ipairs(W.env.ShiftwheelLights.children) do if f.scripts.OnUpdate then driver = f end end
+	local function At(part) W.elapsed = part; driver.scripts.OnUpdate(driver, 0.1) end
 	check(not driver.shown, "nothing to follow, nothing runs")
-	W.cast(NATURE); W.cast(ECLIPSE); check(driver.shown, "it runs")
-	local left, right = W.spell.nature.pieces[1].fill, W.spell.ecl.pieces[2].fill
-	check(left.ring.shown and not left.bar.shown and Sum((Slices(left))) == 0, "empty")
-	W.elapsed = 0.51; driver.scripts.OnUpdate(driver, 0.1)
-	local alphas, angles = Slices(left)
-	check(#alphas == 24 and alphas[12] == 1 and alphas[14] == 0 and math.abs(Sum(alphas) / 24 - 0.51) < 1e-6, "half the arc")
-	check(angles[1] < -140 and angles[24] > 140, "from the bottom of the left arc")
-	for i, slice in ipairs(left.slices) do
-		local radius = math.sqrt(slice.point[4] ^ 2 + slice.point[5] ^ 2)
-		check(math.abs(radius - 0.31 * 900) < 0.01, "on the ring")
-		check(math.abs(math.cos(slice.rotation + math.pi / 2) - math.cos(math.rad(angles[i]))) < 1e-6, "turned with it")
-	end
-	alphas, angles = Slices(right); check(#alphas == 12 and angles[1] > 2.5 and angles[12] > angles[1] and angles[12] < 37, "second charge, upward")
-	W.cast(INC); _, angles = Slices(W.spell.inc.pieces[2].fill); check(angles[1] > angles[12], "from left to right at the top")
+	W.cast(NATURE); W.cast(ECLIPSE); W.cast(INC); check(driver.shown, "it runs")
+	local left, right, top = W.spell.nature.pieces[1].fill, W.spell.ecl.pieces[2].fill, W.spell.inc.pieces[2].fill
+	check(left.ring.shown and not left.bar.shown, "an arc")
+	-- The mask shows 180 degrees clockwise from its angle. Left and top fill clockwise, so theirs is turned around.
+	At(0); check(Near(Edge(left), 217 + 180) and Near(Edge(right), 2.5) and Near(Edge(top), 87.5 + 180), "empty")
+	At(0.5); check(Near(Edge(left), 180 + 180) and Near(Edge(right), 19.75), "half")
+	At(1); check(Near(Edge(left), 143 + 180) and Near(Edge(right), 37) and Near(Edge(top), 53 + 180), "full")
+	W.ns.Set("lightsHaloX", 50); check(left.mask.point[4] == 50 and left.mask.width > 2.4 * 0.31 * 900, "the mask is around the ring")
 	W.cmd("frame"); check(not driver.shown and left.bar.shown and left.bar.timer and not left.ring.shown, "straight bars in Frame")
 	W.cmd("halo"); check(driver.shown and left.ring.shown and not left.bar.shown, "back to Halo")
 	for _, spell in pairs(W.spells) do spell.used = 0 end
 	W.update(); check(not driver.shown, "all ready, it stops")
 	W.ns.Set("lightsRunning", true); W.cast(NATURE); W.wait(2.5); driver.scripts.OnUpdate(driver, 0.1)
-	alphas = Slices(W.spell.nature.run)
-	check(alphas[1] == 1 and alphas[24] == 0 and math.abs(Sum(alphas) / 24 - 0.75) < 1e-6, "a running spell drains back")
-	check(#Slices(W.spell.nature.runGlow) == 12, "with its glow")
+	local run = W.spell.nature
+	check(Near(Edge(run.run), 180 + 217 - 74 * 0.75) and Edge(run.run) == Edge(run.runGlow), "a running spell drains back, with its glow")
 	W.ns.Set("lightsShow_nature", false); check(not driver.shown, "hidden spell")
 end)
 test("the ring closes only when every shown spell is ready", function()

@@ -51,7 +51,7 @@ local function Load(class, db)
 		function impl.SetValue(s, v) check(v ~= nil, "nil value"); s.value = W.reveal(v) end
 		function impl.SetMinMaxValues(s, a, b) s.min, s.max = W.reveal(a), W.reveal(b) end
 		function impl.SetTexture(s, v) s.texture = v end
-		function impl.SetRotation(s, v) s.rotation = v end
+		function impl.SetRotation(s, v) s.rotation = W.reveal(v) end
 		function impl.SetSize(s, w, h) s.width, s.height = w, h end
 		function impl.SetWidth(s, v) s.width = v end
 		function impl.GetWidth(s) return s.width end
