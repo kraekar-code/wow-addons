@@ -1,0 +1,98 @@
+name: Release
+
+# Pull request: tests and packages every add-on.
+# Merge into main that changes a version: also prepares a draft release with the zip.
+# Draft published by hand: sends that version to CurseForge and Wago Addons.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  PACKAGER: ${{ github.workspace }}/.packager/release.sh
+
+jobs:
+  package:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # draft releases
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: BigWigsMods/packager
+          ref: 01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+          path: .packager
+          persist-credentials: false
+      - name: Test
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq lua5.1
+          lua5.1 tests/run.lua
+      - name: Package
+        run: |
+          for toc in */*.toc; do
+            tools/release.sh "$(dirname "$toc")" out -d
+          done
+      - name: Prepare a draft release for each new version
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version() { sed -n 's/^## Version: *\([^[:space:]]*\).*/\1/p'; }
+          for toc in */*.toc; do
+            addon=$(dirname "$toc")
+            new=$(version < "$toc")
+            old=$(git show "$BEFORE:$toc" 2>/dev/null | version || true)
+            if [ "$new" = "$old" ]; then echo "$addon: still $new"; continue; fi
+            pre=(); case "$new" in *alpha*|*beta*) pre=(--prerelease) ;; esac
+            gh release create "$addon-$new" "out/$addon-$new.zip" --draft "${pre[@]}" \
+              --target "$GITHUB_SHA" --title "$addon $new" --notes-file "out/$addon-$new.md"
+          done
+
+  publish:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    # One job per site, so that a failed one can be run again alone.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { site: CurseForge, id: X-Curse-Project-ID, token: CF_API_TOKEN }
+          - { site: Wago Addons, id: X-Wago-ID, token: WAGO_API_TOKEN }
+    name: Send to ${{ matrix.site }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: BigWigsMods/packager
+          ref: 01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+          path: .packager
+          persist-credentials: false
+      - name: Send
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          ID: ${{ matrix.id }}
+          NAME: ${{ matrix.token }}
+          TOKEN: ${{ secrets[matrix.token] }}
+        run: |
+          addon=${TAG%%-*}
+          toc="$addon/$addon.toc"
+          fail() { echo "::error::$1"; exit 1; }
+          grep -q "^## Version: *${TAG#*-}[[:space:]]*$" "$toc" || fail "$TAG does not match the version in $toc"
+          # The packager skips a site silently when one of these is missing.
+          grep -q "^## $ID: *[^[:space:]]" "$toc" || fail "$ID is missing from $toc"
+          [ -n "$TOKEN" ] || fail "The repository secret $NAME is missing"
+          export "$NAME=$TOKEN"
+          tools/release.sh "$addon" out
