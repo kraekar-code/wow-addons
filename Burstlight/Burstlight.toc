@@ -1,0 +1,17 @@
+## Interface: 120107
+## Title: Burstlight
+## Notes: Your burst cooldowns as light around the middle of the screen, readable without looking at them.
+## Author: Nat
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\Burstlight\Media\icon
+## SavedVariables: BurstlightDB
+## AddonCompartmentFunc: Burstlight_OnAddonCompartmentClick
+
+Locale.lua
+Shapes.lua
+Core.lua
+Lights.lua
+Cooldowns.lua
+Window.lua
+Minimap.lua
+Events.lua

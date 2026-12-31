@@ -21,3 +21,20 @@ A half-wheel rolls to your current druid form, sharp and lit, while the other fo
 **Tests:** `lua5.1 tests/run.lua` from the root runs the add-on against a fake WoW API. It does not replace a check in the game.
 
 **Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow).
+
+## Burstlight
+
+Your burst cooldowns as light around the middle of the screen, so you read them without looking away from the fight. For Balance druids: Force of Nature on the left, Incarnation or Celestial Alignment in the middle, Eclipse on the right.
+
+- **Dark, filling up:** the spell is coming back.
+- **Full color:** ready. A flash and a wave of light mark the moment it comes back. A spell with two charges has two halves.
+- **White, emptying:** the spell is running.
+- **All ready:** the lights breathe, and with Halo a white line closes the ring.
+
+**Install:** copy the `Burstlight` folder into `World of Warcraft/_retail_/Interface/AddOns/`, then restart the game.
+
+**Options:** click the minimap button or type `/burstlight`, in combat too. There are three layouts: Halo (a ring around your character), Frame (the edges of the screen) and Crown (one band across the top). You can set the size, thickness and position, the overall opacity, the glow, the brightness while recharging and the empty part. Five palettes are ready to use, or you can choose your own colors. Each spell and each effect can be turned off.
+
+**Limits:** in combat the game hides cooldown times and charges from add-ons, but not whether a cooldown is running. The add-on hands the hidden times to the game's own bars. It also counts a running spell from your cast with its base length, so buffs that end early or are made longer by most talents are not seen. `/burstlight status` prints what it can read.
+
+**Tests:** `lua5.1 tests/burstlight.lua` from the root. `python3 tools/bake_burstlight.py Burstlight` draws the textures again (needs NumPy and Pillow).
