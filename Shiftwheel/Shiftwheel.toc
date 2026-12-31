@@ -6,6 +6,8 @@
 ## IconTexture: Interface\AddOns\Shiftwheel\Media\icon
 ## SavedVariables: ShiftwheelDB
 ## AddonCompartmentFunc: Shiftwheel_OnAddonCompartmentClick
+## X-Curse-Project-ID: 1918571
+## X-Wago-ID: BKpMbZGE
 
 Locale.lua
 Core.lua
