@@ -5,7 +5,7 @@ if not ns.active then return end
 -- belongs to the add-on and holds no protected frame, so it opens at any time.
 -- It is built the first time it opens.
 local L, KEYS = ns.L, ns.KEYS
-local WIDTH, HEIGHT, PAD, COLUMN = 700, 520, 20, 320
+local WIDTH, HEIGHT, PAD, COLUMN = 700, 580, 20, 320
 local GOLD = { 0.79, 0.73, 0.55 }
 local window
 local refreshers = {}
@@ -300,7 +300,12 @@ local function Build()
 	Header(right, L.SPELLS)
 	Spells(right)
 	Header(right, L.EFFECTS)
-	for _, key in ipairs({ "readyAnim", "burstAnim", "running", "combatOnly", "minimapShown" }) do Check(right, key) end
+	Check(right, "readyAnim")
+	Check(right, "burstAnim")
+	Slider(right, "breathing", 0.1, 1, 0.05, "%.0f%%", 100)
+	Check(right, "burstRing")
+	Slider(right, "ringOpacity", 0.05, 1, 0.05, "%.0f%%", 100)
+	for _, key in ipairs({ "running", "combatOnly", "minimapShown" }) do Check(right, key) end
 	right.y = right.y - 14
 	local sure = false
 	local actions

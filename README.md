@@ -33,7 +33,7 @@ Your burst cooldowns as light around the middle of the screen, so you read them 
 
 **Install:** copy the `Burstlight` folder into `World of Warcraft/_retail_/Interface/AddOns/`, then restart the game.
 
-**Options:** click the minimap button or type `/burstlight`, in combat too. There are three layouts: Halo (a ring around your character), Frame (the edges of the screen) and Crown (one band across the top). You can set the size, thickness and position, the overall opacity, the glow, the brightness while recharging and the empty part. Five palettes are ready to use, or you can choose your own colors. Each spell and each effect can be turned off.
+**Options:** click the minimap button or type `/burstlight`, in combat too. There are three layouts: Halo (a ring around your character), Frame (the edges of the screen) and Crown (one band across the top). You can set the size, thickness and position, the overall opacity, the glow, the brightness while recharging and the empty part. Five palettes are ready to use, or you can choose your own colors. Each spell and each effect can be turned off. The breathing and the white line of a ready burst are separate, each with its own strength.
 
 **Limits:** in combat the game hides cooldown times and charges from add-ons, but not whether a cooldown is running. The add-on hands the hidden times to the game's own bars. It also counts a running spell from your cast with its base length, so buffs that end early or are made longer by most talents are not seen. `/burstlight status` prints what it can read.
 

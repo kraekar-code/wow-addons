@@ -25,7 +25,7 @@ ns.defaults = {
 	opacity = 1, glow = 0.8, recharge = 0.4, track = 0.6,
 	palette = "nature", custom_nature = "5dff4a", custom_inc = "35d6ff", custom_ecl = "ffc928",
 	show_nature = true, show_inc = true, show_ecl = true,
-	readyAnim = true, burstAnim = true, running = true, combatOnly = false,
+	readyAnim = true, burstAnim = true, breathing = 0.5, burstRing = true, ringOpacity = 1, running = true, combatOnly = false,
 	minimapShown = true, minimapAngle = 170,
 }
 

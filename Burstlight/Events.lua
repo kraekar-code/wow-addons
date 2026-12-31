@@ -8,7 +8,9 @@ function handlers.ADDON_LOADED(name)
 	if name ~= addonName then return end
 	frame:UnregisterEvent("ADDON_LOADED")
 	BurstlightDB = BurstlightDB or {}
-	BurstlightDB.version = 1
+	-- Until 0.1.1 one setting turned off both the breathing and the white line.
+	if BurstlightDB.version == 1 and BurstlightDB.burstAnim == false then BurstlightDB.burstRing = false end
+	BurstlightDB.version = 2
 	for key, value in pairs(ns.defaults) do
 		if BurstlightDB[key] == nil then BurstlightDB[key] = value end
 	end

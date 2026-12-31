@@ -107,7 +107,7 @@ end
 local link = Texture(root, "ARTWORK", 0, true)
 link:SetTexture(MEDIA .. "link")
 link:Hide()
-local linkBreath = Fade(link, 1, 0.55, 0.9)
+local linkBreath, linkBreathe = Fade(link, 1, 0.55, 0.9)
 linkBreath:SetLooping("BOUNCE")
 
 -- Where things go. A box is the anchor on the screen, the middle of the box from
@@ -216,7 +216,9 @@ local function ApplySpell(spell)
 			piece.glow:SetAlpha(db.glow)
 			piece.settle:SetToAlpha(db.glow)
 			piece.breathe:SetFromAlpha(math.min(1, db.glow * 1.25))
-			piece.breathe:SetToAlpha(db.glow * 0.5)
+			piece.breathe:SetToAlpha(db.glow * (1 - db.breathing))
+			-- DrawBurst starts it again with the new values.
+			piece.Breathe(false)
 			piece.grow:SetScaleTo(unpack(look.scale))
 			piece.grow:SetOrigin(unpack(look.origin))
 			if i == 1 then
@@ -233,6 +235,11 @@ end
 function ns.ApplyLights()
 	root:SetAlpha(BurstlightDB.opacity)
 	Put(link, RingBox("link"))
+	local db = BurstlightDB
+	linkBreath:Stop()
+	link:SetAlpha(db.ringOpacity)
+	linkBreathe:SetFromAlpha(db.ringOpacity)
+	linkBreathe:SetToAlpha(db.ringOpacity * (1 - db.breathing))
 	for _, spell in pairs(spells) do ApplySpell(spell) end
 end
 
@@ -272,13 +279,15 @@ function ns.DrawSpell(key, state, instant)
 	end
 end
 
--- The whole burst is ready.
-function ns.DrawBurst(on)
-	on = on and BurstlightDB.burstAnim
+-- The whole burst is ready. The breathing and the white line are separate settings:
+-- without the breathing, the line is still.
+function ns.DrawBurst(ready)
+	local db = BurstlightDB
+	local on = ready and db.burstAnim
 	for _, spell in pairs(spells) do
 		for _, piece in ipairs(spell.pieces) do piece.Breathe(on) end
 	end
-	local ring = on and BurstlightDB.layout == "halo"
+	local ring = ready and db.burstRing and db.layout == "halo"
 	link:SetShown(ring)
-	if not ring then linkBreath:Stop() elseif not linkBreath:IsPlaying() then linkBreath:Play() end
+	if not (ring and on) then linkBreath:Stop() elseif not linkBreath:IsPlaying() then linkBreath:Play() end
 end
