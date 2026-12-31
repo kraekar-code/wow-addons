@@ -8,7 +8,7 @@ A half-wheel rolls to your current druid form, sharp and lit, while the other fo
 
 **Install:** copy the `Shiftwheel` folder into `World of Warcraft/_retail_/Interface/AddOns/`, then restart the game.
 
-**Move things:** open the game's Edit Mode, or type `/shiftwheel move`. The wheel and the bars move separately. Drop the wheel near a screen edge to stick it there, or elsewhere to let it float with a torn edge. Scroll over a blue box to resize it.
+**Move things:** open the game's Edit Mode, or type `/shiftwheel move`. The wheel, the bars and the burst lights move separately: the Halo goes anywhere, while Frame and Crown stay on the edges and only their top band goes up or down. Drop the wheel near a screen edge to stick it there, or elsewhere to let it float with a torn edge. Scroll over a blue box to resize it.
 
 **Mega bar:** the resource of your current form can also run across the whole top of the screen: energy, rage, astral power or mana. Choose Band (fills from the left), Center (grows from the middle), Light (a thin bar with a glow below) or Off in the options, with its height, amount, combo points and a pulse when it is full in combat. It is the same in every specialization.
 

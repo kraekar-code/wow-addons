@@ -90,6 +90,29 @@ test("in Halo the progress follows the curve in one piece, with secret times", f
 	check(Near(Edge(run.run), 180 + 217 - 74 * 0.75) and Edge(run.run) == Edge(run.runGlow), "a running spell drains back, with its glow")
 	W.ns.Set("lightsShow_nature", false); check(not driver.shown, "hidden spell")
 end)
+test("Edit Mode moves and resizes the burst lights", function()
+	local W = Start({ lightsCombatOnly = true, lightsHaloSize = 0.2 })
+	local mover, root = W.movers[3], W.env.ShiftwheelLights
+	local box = mover.parent
+	local core = W.spell.nature.pieces[1].core
+	check(not mover.shown and not root.shown, "hidden in play")
+	W.specIndex = 2; W.edit["EditMode.Enter"]()
+	check(mover.shown and root.shown and Looks(W) == "lit none lit lit lit lit", "shown in every specialization")
+	local x = core.point[4]
+	mover.scripts.OnDragStart(mover); box.center = { 850, 330.4 }; mover.scripts.OnUpdate(mover)
+	check(W.db.lightsHaloY == -120 and core.point[4] == x + 50, "it follows the mouse")
+	box.center = { 900, 300 }; mover.scripts.OnDragStop(mover)
+	check(not mover.scripts.OnUpdate and W.db.lightsHaloX == 100 and box.point[4] == 100 and box.point[5] == -150, "dropped")
+	mover.scripts.OnMouseWheel(mover, -1); check(W.db.lightsHaloSize == 0.15, "smaller"); mover.scripts.OnMouseWheel(mover, -1); check(W.db.lightsHaloSize == 0.15, "smallest")
+	W.cmd("crown")
+	local y = box.point[5]
+	check(box.point[4] == 0 and y == 450 - 13 - 18 / 2 - 3, "on the band " .. y)
+	mover.scripts.OnDragStart(mover); box.center = { 990, 450 + y - 60 }; mover.scripts.OnDragStop(mover)
+	check(W.db.lightsGap == 63 and box.point[4] == 0 and W.db.lightsHaloX == 100, "the band only goes down")
+	mover.scripts.OnMouseWheel(mover, 1); check(W.db.lightsCrownSize == 19, "thicker")
+	W.ns.Set("lights", "off"); check(not mover.shown and not root.shown and W.movers[1].shown, "off"); W.ns.Set("lights", "halo"); check(mover.shown, "on again")
+	W.edit["EditMode.Exit"](); check(not mover.shown and not root.shown, "hidden again")
+end)
 test("the ring closes only when every shown spell is ready", function()
 	local W = Start()
 	local breath = W.spell.nature.pieces[1].glow.groups[2]

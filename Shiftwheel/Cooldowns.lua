@@ -64,9 +64,12 @@ local function Read(spell)
 	return state
 end
 
+-- Everything ready, to see the lights while they are moved.
+local FULL = { nature = { max = 1, ready = 1 }, inc = { max = 2, ready = 2 }, ecl = { max = 2, ready = 2 } }
+
 local function Visible()
 	if ShiftwheelDB.lights == "off" then return false end
-	if preview then return true end
+	if preview or ns.moving then return true end
 	return C_SpecializationInfo.GetSpecialization() == BALANCE and (not ShiftwheelDB.lightsCombatOnly or ns.inCombat)
 end
 
@@ -80,15 +83,16 @@ function ns.RefreshLights(instant)
 	if not ns.lights:IsShown() then instant = true end
 	ns.lights:Show()
 	local shown, ready = 0, 0
+	local example = preview or ns.moving and FULL
 	for _, key in ipairs(KEYS) do
 		local spell = SPELLS[key]
 		local state
-		if db["lightsShow_" .. key] then state = preview and preview[key] or not preview and Read(spell) or nil end
+		if db["lightsShow_" .. key] then state = example and example[key] or not example and Read(spell) or nil end
 		ns.DrawLight(key, state, instant)
 		if state then
 			shown = shown + 1
 			if state.ready > 0 and not state.run then ready = ready + 1 end
-			if state.recharge and not preview then spell.clock:SetCooldownFromDurationObject(state.recharge) end
+			if state.recharge and not example then spell.clock:SetCooldownFromDurationObject(state.recharge) end
 		end
 	end
 	ns.DrawLightsReady(shown > 1 and ready == shown)
@@ -150,7 +154,6 @@ function ns.PreviewLights(kind)
 		return { max = max, ready = ready, recharge = ready < max and NewDuration(elapsed, seconds) or nil,
 			run = run and NewDuration(0, run) or nil }
 	end
-	local full = { nature = State(1, 1), inc = State(2, 2), ecl = State(2, 2) }
 	if kind == "recharge" then
 		preview = { nature = State(1, 0, 2, 9), inc = State(2, 0, 4, 14), ecl = State(2, 1, 1, 8) }
 	elseif kind == "run" then
@@ -159,7 +162,7 @@ function ns.PreviewLights(kind)
 		-- Each spell comes back in turn.
 		preview = { nature = State(1, 0, 8.5, 9.5), inc = State(2, 0, 7, 9), ecl = State(2, 1, 5.5, 8.5) }
 	else
-		preview = full
+		preview = FULL
 	end
 	ns.RefreshLights(true)
 	local function Finish()

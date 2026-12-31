@@ -409,7 +409,7 @@ test("the options window changes settings in combat and follows the specializati
 	end end
 	W.specIndex = 3; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player")
 	check(#Find(window, "Bars (Guardian)") == 1 and W.db.barWidth == 215 and slider.children[2].text == "215", "follows the spec")
-	Click("Move wheel and bars"); check(W.movers[1].shown, "move"); Click("Move wheel and bars"); check(not W.movers[1].shown, "move off")
+	Click("Move on the screen"); check(W.movers[1].shown, "move"); Click("Move on the screen"); check(not W.movers[1].shown, "move off")
 	Click("Barkskin"); check(not W.fx.bark.shown, "off"); Click("Defensive effects"); check(W.fx.bark.shown, "on")
 	Click("Reset everything"); check(W.db.dock == "right", "asks first"); Click("Click again to reset"); check(W.db.dock == "left", "reset")
 	check(#Find(window, "Reset everything") == 1, "label back")

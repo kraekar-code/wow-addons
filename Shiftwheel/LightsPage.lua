@@ -78,16 +78,16 @@ local function LayoutSettings(column)
 		halo = function(c)
 			Slider(c, "lightsHaloSize", 0.15, 1.5, 0.05, "%.0f%%", 100)
 			Choice(c, "lightsHaloWidth", { "thin", "normal", "bold", "heavy" }, "width_")
-			Slider(c, "lightsHaloX", -400, 400, 5, "%.0f", 1)
-			Slider(c, "lightsHaloY", -300, 300, 5, "%.0f", 1)
+			Slider(c, "lightsHaloX", -800, 800, 5, "%.0f", 1)
+			Slider(c, "lightsHaloY", -500, 500, 5, "%.0f", 1)
 		end,
 		frame = function(c)
 			Slider(c, "lightsFrameSize", 4, 40, 1, "%.0f", 1)
-			Slider(c, "lightsGap", 0, 100, 1, "%.0f", 1)
+			Slider(c, "lightsGap", 0, 400, 1, "%.0f", 1)
 		end,
 		crown = function(c)
 			Slider(c, "lightsCrownSize", 4, 40, 1, "%.0f", 1)
-			Slider(c, "lightsGap", 0, 100, 1, "%.0f", 1)
+			Slider(c, "lightsGap", 0, 400, 1, "%.0f", 1)
 		end,
 	}) do
 		local group = CreateFrame("Frame", nil, column.parent)
@@ -115,7 +115,9 @@ function ns.BuildLightsPage(page, leftX, rightX)
 	for i, kind in ipairs({ "recharge", "ready", "run", "burst" }) do
 		previews[i] = { L["lights_" .. kind], function() ns.PreviewLights(kind) end }
 	end
+	previews[5] = { L.MOVE, function() ns.SetMoving(not ns.moving) end }
 	Buttons(left, previews, 2)
+	refreshers[#refreshers + 1] = function() previews[5].button.Light(ns.moving) end
 	local note = Text(Row(left, 30), L.OTHER_SPEC, "GameFontHighlightSmall")
 	note:SetPoint("LEFT")
 	refreshers[#refreshers + 1] = function() note:SetShown(C_SpecializationInfo.GetSpecialization() ~= 1) end

@@ -31,7 +31,7 @@ ns.L = {
 	barsScale = "Overall size",
 	barWidth = "Bar width", barHeight = "Bar thickness", activeHeight = "Active bar thickness", spacing = "Space between bars",
 	ORDER = "Order",
-	OPEN = "Open the Shiftwheel options", CLOSE = "Close", MOVE = "Move wheel and bars", RESET_ALL = "Reset everything", RESET_SURE = "Click again to reset",
+	OPEN = "Open the Shiftwheel options", CLOSE = "Close", MOVE = "Move on the screen", RESET_ALL = "Reset everything", RESET_SURE = "Click again to reset",
 	PREVIEW = "Preview", preview_burst = "Burst", preview_solar = "Solar", preview_lunar = "Lunar",
 	preview_barkskin = "Barkskin", preview_instincts = "Instincts", preview_regen = "Regeneration",
 	short_left = "Left", short_right = "Right", short_top = "Top", short_bottom = "Bottom", short_float = "Float",
@@ -67,7 +67,7 @@ ns.L = {
 	OTHER_SPEC = "The burst lights show in Balance only. You can still use the previews.",
 
 	MOVE_HINT = "Drag to move, scroll to resize",
-	LOCKED = "Position locked.", UNLOCKED = "Drag the wheel and the bars, scroll to resize, then type /shiftwheel lock.",
+	LOCKED = "Position locked.", UNLOCKED = "Drag the blue boxes, scroll to resize, then type /shiftwheel lock.",
 	RESET = "All settings reset.",
 	HELP = "Commands: /shiftwheel (options), move, lock, left, right, top, bottom, float, burst, solar, lunar, barkskin, instincts, regen, halo, frame, crown, status, reset. You can also use the game's Edit Mode.",
 }
