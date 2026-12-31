@@ -8,15 +8,15 @@ ns.MEDIA = "Interface\\AddOns\\Shiftwheel\\Media\\"
 ns.defaults = {
 	-- Wheel. dock: left, right, top, bottom or float. facing uses the same names
 	-- and gives the side where the floating wheel is torn.
-	wheelShown = true, dock = "left", facing = "left", wheelScale = 1, wheelX = -300, wheelY = 0,
+	wheelShown = true, dock = "left", facing = "left", wheelScale = 0.95, wheelX = -300, wheelY = 0,
 	spinEffects = true, burstGlow = true, eclipseGlow = true, defenseGlow = true,
 	minimapShown = true, minimapAngle = 150,
 	-- Bar across the top of the screen: off, band, center or light.
-	mega = "center", megaHeight = 26, megaText = true, megaPoints = true, megaPulse = true,
+	mega = "light", megaHeight = 24, megaText = true, megaPoints = true, megaPulse = true,
 	-- Bars. perSpec: each specialization has its own. values: auto, number, percent, both or none.
-	perSpec = true, barsShown = true, barsScale = 1, barsX = 0, barsY = -200, values = "auto",
+	perSpec = true, barsShown = true, barsScale = 1.1, barsX = 0, barsY = -200, values = "auto",
 	barStyle = "gloss", inactive = 0.55,
-	barWidth = 180, barHeight = 14, activeHeight = 20, spacing = 0,
+	barWidth = 215, barHeight = 12, activeHeight = 14, spacing = 0,
 	HEALTH = true, MANA = true, RAGE = true, ENERGY = true, COMBO = true, ASTRAL = true,
 	order1 = "HEALTH", order2 = "MANA", order3 = "ASTRAL", order4 = "RAGE", order5 = "ENERGY", order6 = "COMBO",
 }

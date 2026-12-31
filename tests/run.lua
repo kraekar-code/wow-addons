@@ -194,9 +194,10 @@ local function Drop(W, mover, frame, x, y)
 	mover.scripts.OnDragStop(mover)
 end
 local function At(frame, anchor, x, y)
-	local p = frame.point
-	check(p[3] == anchor and math.abs(p[4] - x) < 0.01 and math.abs(p[5] - y) < 0.01,
-		("at %s %s %s"):format(tostring(p[3]), tostring(p[4]), tostring(p[5])))
+	-- In screen units, so the scale of the frame does not matter.
+	local p, scale = frame.point, frame:GetScale()
+	check(p[3] == anchor and math.abs(p[4] * scale - x) < 0.01 and math.abs(p[5] * scale - y) < 0.01,
+		("at %s %s %s"):format(tostring(p[3]), tostring(p[4] * scale), tostring(p[5] * scale)))
 end
 
 local tests = {}
@@ -216,7 +217,7 @@ test("every form is the only sharp one and lights its bar", function()
 		end
 		check(W.wheel.scripts.OnUpdate == nil, "animation still running")
 		for key, row in pairs(W.rows) do
-			if row.bar then check((row.frame.height == 22) == (key == c[4]), key .. " highlight in " .. c[2]) end
+			if row.bar then check((row.frame.height == 16) == (key == c[4]), key .. " highlight in " .. c[2]) end
 		end
 	end
 end)
@@ -347,11 +348,11 @@ test("the options window changes settings in combat and follows the specializati
 	check(W.db.order3 == "MANA" and #Find(window, "Mana") == 1, "move down")
 	local slider = Find(window, "Bar width")[1]
 	for _, c in ipairs(slider.children) do if c.kind == "Slider" then
-		check(c.value == 180, "slider value"); c.scripts.OnValueChanged(c, 223, true); check(W.db.barWidth == 225 and c.value == 225, "slider")
+		check(c.value == 215, "slider value"); c.scripts.OnValueChanged(c, 223, true); check(W.db.barWidth == 225 and c.value == 225, "slider")
 		c.scripts.OnValueChanged(c, 100, false); check(W.db.barWidth == 225, "only the player changes it")
 	end end
 	W.specIndex = 3; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player")
-	check(#Find(window, "Bars (Guardian)") == 1 and W.db.barWidth == 180 and slider.children[2].text == "180", "follows the spec")
+	check(#Find(window, "Bars (Guardian)") == 1 and W.db.barWidth == 215 and slider.children[2].text == "215", "follows the spec")
 	Click("Move wheel and bars"); check(W.movers[1].shown, "move"); Click("Move wheel and bars"); check(not W.movers[1].shown, "move off")
 	Click("Barkskin"); check(not W.fx.bark.shown, "off"); Click("Defensive effects"); check(W.fx.bark.shown, "on")
 	Click("Reset everything"); check(W.db.dock == "right", "asks first"); Click("Click again to reset"); check(W.db.dock == "left", "reset")
@@ -365,10 +366,10 @@ test("the tabs edit any specialization, and closing goes back to the current one
 	W.spec = "feral"; W.set("barWidth", 150)
 	check(not W.rows.ASTRAL.frame.shown and #Find(window, "This is your current specialization.") == 1, "own spec")
 	Click("Balance")
-	check(W.db.barWidth == 180 and W.bars.width == 182 and W.rows.ASTRAL.frame.shown, "balance shows")
+	check(W.db.barWidth == 215 and W.bars.width == 217 and W.rows.ASTRAL.frame.shown, "balance shows")
 	check(#Find(window, "Shown for editing. Close this window to go back to Feral.") == 1 and #Find(window, "Bars (Balance)") == 1, "says so")
 	Click("Neon"); W.set("barWidth", 250); W.ticks[1]()
-	Click("Guardian"); check(W.db.barWidth == 180 and W.db.barStyle == "gloss" and not W.rows.ASTRAL.frame.shown, "guardian untouched")
+	Click("Guardian"); check(W.db.barWidth == 215 and W.db.barStyle == "gloss" and not W.rows.ASTRAL.frame.shown, "guardian untouched")
 	Click("Close"); check(W.db.barWidth == 150 and W.bars.width == 152 and not W.ns.editing, "back to feral")
 	W.specIndex, W.spec = 1, "balance"; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player")
 	check(W.db.barWidth == 250 and W.db.barStyle == "neon", "balance has what was set from feral")
@@ -384,7 +385,7 @@ end)
 test("bar highlight changes before the wheel turns", function()
 	local W = Start()
 	W.form = 31; W.fire("UPDATE_SHAPESHIFT_FORM")
-	check(W.rows.ASTRAL.frame.height == 22, "late highlight")
+	check(W.rows.ASTRAL.frame.height == 16, "late highlight")
 end)
 test("secret values reach the bars", function()
 	local W = Start()
@@ -427,13 +428,13 @@ test("Edit Mode moves the wheel and the bars separately", function()
 	At(W.bars, "CENTER", 200, 100); At(W.wheel, "LEFT", 0, 0)
 	Drop(W, wheelMover, W.wheel, 300, 50)
 	check(W.db.dock == "float" and W.db.facing == "left", "floats where dropped")
-	At(W.wheel, "CENTER", 150, 25); At(W.bars, "CENTER", 200, 100)
+	At(W.wheel, "CENTER", 300, 50); At(W.bars, "CENTER", 200, 100)
 	Drop(W, wheelMover, W.wheel, 780, 60)
-	check(W.db.dock == "right", "docks near the edge"); At(W.wheel, "RIGHT", 0, 30)
+	check(W.db.dock == "right", "docks near the edge"); At(W.wheel, "RIGHT", 0, 60)
 	Drop(W, wheelMover, W.wheel, 100, -440)
-	check(W.db.dock == "bottom", "bottom"); At(W.wheel, "BOTTOM", 50, 0)
+	check(W.db.dock == "bottom", "bottom"); At(W.wheel, "BOTTOM", 100, 0)
 	barsMover.scripts.OnMouseWheel(barsMover, 1)
-	check(math.abs(W.db.barsScale - 1.05) < 1e-9 and W.db.wheelScale == 2, "scroll resizes one element")
+	check(math.abs(W.db.barsScale - 1.15) < 1e-9 and W.db.wheelScale == 2, "scroll resizes one element")
 	W.edit["EditMode.Exit"]()
 	check(not wheelMover.shown and not barsMover.shown, "hidden again")
 end)
@@ -450,14 +451,14 @@ end)
 test("bars touch, and size, spacing and shown bars can change", function()
 	local W = Start()
 	local function Top(key) return -W.rows[key].frame.point[3] end
-	-- Human form: health 14, mana 20 (active), four more at 14, sharing one-unit borders.
-	check(W.bars.width == 182 and W.bars.height == 5 * 15 + 21 + 1, "default size " .. W.bars.height)
-	check(Top("HEALTH") == 0 and Top("MANA") == 15 and Top("ASTRAL") == 36, "stacked")
-	check(W.rows.MANA.value.fontSize == 16 and W.rows.RAGE.value.fontSize < 14, "text fits inside")
+	-- Human form: health 12, mana 14 (active), four more at 12, sharing one-unit borders.
+	check(W.bars.width == 217 and W.bars.height == 5 * 13 + 15 + 1, "default size " .. W.bars.height)
+	check(Top("HEALTH") == 0 and Top("MANA") == 13 and Top("ASTRAL") == 28, "stacked")
+	check(math.abs(W.rows.MANA.value.fontSize - 11.2) < 0.01 and W.rows.RAGE.value.fontSize < 10, "text fits inside")
 	W.set("HEALTH", false)
 	check(not W.rows.HEALTH.frame.shown and Top("MANA") == 0, "health hidden leaves no gap")
 	W.set("spacing", 5); W.set("barHeight", 10); W.set("barWidth", 100)
-	check(Top("ASTRAL") == 26 and W.rows.MANA.frame.width == 102, "spacing")
+	check(Top("ASTRAL") == 20 and W.rows.MANA.frame.width == 102, "spacing")
 	W.set("barsShown", false)
 	check(not W.bars.shown and W.wheel.shown, "bars hidden alone")
 end)
@@ -492,7 +493,7 @@ test("bars follow the chosen order", function()
 end)
 test("0.3.0 settings get the new bar sizes and keep the rest", function()
 	local W = Start({ barWidth = 130, barHeight = 9, spacing = 4, barsX = 50, RAGE = false })
-	check(W.db.barWidth == 180 and W.db.barHeight == 14 and W.db.spacing == 0, "sizes")
+	check(W.db.barWidth == 215 and W.db.barHeight == 12 and W.db.spacing == 0, "sizes")
 	check(W.db.barsX == 50 and W.db.RAGE == false, "kept")
 end)
 test("the mega bar shows the resource of every form in its three styles", function()
@@ -501,7 +502,9 @@ test("the mega bar shows the resource of every form in its three styles", functi
 	local apply = W.ns.ApplyMega
 	local left, right, glow, value, points = Up(apply, "left"), Up(apply, "right"), Up(apply, "glow"), Up(apply, "value"), Up(apply, "points")
 	local full = Up(Up(apply, "Update"), "full")
-	check(mega.shown and mega.height == 26 and left.reverse and not right.reverse and not mega.mouse, "center by default")
+	check(mega.shown and mega.height == 11 and glow.shown and not mega.mouse, "light by default")
+	W.set("mega", "center"); W.set("megaHeight", 26)
+	check(mega.height == 26 and left.reverse and not right.reverse, "center")
 	local function Sum(key) local c = W.rows[key].color; return c[1] + c[2] + c[3] end
 	for _, c in ipairs({ { 5, "RAGE", 35, "35" }, { 1, "ENERGY", 90, "90" }, { 31, "ASTRAL", 62, "62" }, { nil, "MANA", 700, "70%" } }) do
 		Shift(W, c[1])
@@ -526,6 +529,18 @@ test("the mega bar shows the resource of every form in its three styles", functi
 	W.spec = "feral"; W.fire("PLAYER_SPECIALIZATION_CHANGED", "player"); check(right.value == 700, "moonkin without astral power uses mana")
 	W.cmd("options"); local b = Find(W.env.ShiftwheelOptions, "Band")[1]; b.scripts.OnClick(b); check(W.db.mega == "band", "option")
 end)
+test("new players get the chosen look, and saved settings stay", function()
+	local db = Start().db
+	for key, value in pairs({ wheelShown = true, dock = "left", facing = "left", wheelScale = 0.95, minimapShown = true,
+		spinEffects = true, burstGlow = true, eclipseGlow = true, defenseGlow = true, mega = "light", megaHeight = 24,
+		megaText = true, megaPoints = true, megaPulse = true, perSpec = true, barsShown = true, barStyle = "gloss",
+		values = "auto", inactive = 0.55, barsScale = 1.1, barWidth = 215, barHeight = 12, activeHeight = 14, spacing = 0 }) do
+		check(db[key] == value, key)
+		for i = 1, 4 do check(db.specs[i][key] == nil or db.specs[i][key] == value, key .. " in specialization " .. i) end
+	end
+	db = Start({ version = 5, wheelScale = 1, mega = "center", barWidth = 180, activeHeight = 20 }).db
+	check(db.wheelScale == 1 and db.mega == "center" and db.barWidth == 180 and db.activeHeight == 20, "kept")
+end)
 test("the minimap button opens the options, moves things and slides around", function()
 	local W = Start()
 	local button = W.env.ShiftwheelMinimapButton
@@ -549,7 +564,7 @@ test("commands, reset and combat", function()
 	W.cmd("move"); check(W.movers[1].shown, "move")
 	W.cmd("lock"); check(not W.movers[1].shown, "lock")
 	W.set("barsScale", 1.5); W.db.barsX = 77; W.cmd("float"); W.cmd("reset")
-	check(W.db.barsScale == 1 and W.db.barsX == 0 and W.db.dock == "left", "reset")
+	check(W.db.barsScale == 1.1 and W.db.barsX == 0 and W.db.dock == "left", "reset")
 	At(W.bars, "CENTER", 0, -200)
 	W.combat = true; W.cmd(""); check(W.env.ShiftwheelOptions.shown, "options open in combat")
 	W.cmd("options"); check(not W.env.ShiftwheelOptions.shown, "and close")
