@@ -162,6 +162,11 @@ function ns.ApplyMega()
 	Update(true)
 end
 
+-- Space it takes at the top of the screen, with the line under it.
+function ns.MegaHeight()
+	return ShiftwheelDB.mega == "off" and 0 or mega:GetHeight() + 2
+end
+
 function ns.SetMegaForm(power)
 	formPower = power
 	ns.ApplyMega()

@@ -5,7 +5,8 @@ local L, RADIUS = ns.L, ns.RADIUS
 local SNAP = 50 -- distance to a screen edge that docks the wheel, in screen units
 local movers = {}
 
-local function CreateMover(frame, label, scaleKey, onDrop)
+-- onScroll gets 1 or -1. onDrag, if any, is called with the place of the frame while it moves.
+local function CreateMover(frame, label, onScroll, onDrop, onDrag)
 	local mover = CreateFrame("Frame", nil, frame)
 	mover:SetFrameStrata("HIGH")
 	mover:EnableMouse(true)
@@ -20,24 +21,36 @@ local function CreateMover(frame, label, scaleKey, onDrop)
 	local hint = mover:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("TOP", name, "BOTTOM", 0, -2)
 	hint:SetText(L.MOVE_HINT)
-	mover:SetScript("OnDragStart", function() frame:StartMoving() end)
-	mover:SetScript("OnDragStop", function()
-		frame:StopMovingOrSizing()
+	-- From the middle of the screen, in screen units.
+	local function Where()
 		local x, y = frame:GetCenter()
 		local ux, uy = UIParent:GetCenter()
 		local scale = frame:GetScale()
-		onDrop(x * scale - ux, y * scale - uy)
+		return x * scale - ux, y * scale - uy
+	end
+	mover:SetScript("OnDragStart", function()
+		frame:StartMoving()
+		if onDrag then mover:SetScript("OnUpdate", function() onDrag(Where()) end) end
 	end)
-	mover:SetScript("OnMouseWheel", function(_, delta)
-		local scale = ShiftwheelDB[scaleKey] + delta * 0.05
-		ns.Set(scaleKey, math.floor(math.min(2, math.max(0.5, scale)) * 20 + 0.5) / 20)
+	mover:SetScript("OnDragStop", function()
+		mover:SetScript("OnUpdate", nil)
+		frame:StopMovingOrSizing()
+		onDrop(Where())
 	end)
+	mover:SetScript("OnMouseWheel", function(_, delta) onScroll(delta) end)
 	mover:Hide()
 	movers[#movers + 1] = mover
 	return mover
 end
 
-local wheelMover = CreateMover(ns.wheel, L.WHEEL, "wheelScale", function(x, y)
+local function Resize(key, step, min, max)
+	return function(delta)
+		local steps = math.floor(ShiftwheelDB[key] / step + delta + 0.5)
+		ns.Set(key, math.floor(math.min(max, math.max(min, steps * step)) * 100 + 0.5) / 100)
+	end
+end
+
+local wheelMover = CreateMover(ns.wheel, L.WHEEL, Resize("wheelScale", 0.05, 0.5, 2), function(x, y)
 	local db = ShiftwheelDB
 	local halfWidth, halfHeight = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
 	local dock, distance = "float", SNAP
@@ -53,12 +66,46 @@ local wheelMover = CreateMover(ns.wheel, L.WHEEL, "wheelScale", function(x, y)
 	ns.RefreshOptions()
 end)
 
-local barsMover = CreateMover(ns.bars, L.BARS, "barsScale", function(x, y)
+local barsMover = CreateMover(ns.bars, L.BARS, Resize("barsScale", 0.05, 0.5, 2), function(x, y)
 	ShiftwheelDB.barsX, ShiftwheelDB.barsY = x, y
 	ns.ApplyBars()
 end)
 barsMover:SetPoint("TOPLEFT", -8, 8)
 barsMover:SetPoint("BOTTOMRIGHT", 8, -8)
+
+-- The burst lights surround the screen, so they move with a small box: in the middle
+-- of the Halo, or on the top band of Frame and Crown, which only goes up and down.
+local BOX_HEIGHT = 44
+local box = CreateFrame("Frame", nil, UIParent)
+box:SetSize(190, BOX_HEIGHT)
+box:SetMovable(true)
+local RESIZE = {
+	halo = Resize("lightsHaloSize", 0.05, 0.15, 1.5),
+	frame = Resize("lightsFrameSize", 1, 4, 40),
+	crown = Resize("lightsCrownSize", 1, 4, 40),
+}
+local function Clamp(v, min, max) return math.floor(math.min(max, math.max(min, v)) + 0.5) end
+-- Middle of the top band when it is as high as it can be, from the middle of the screen.
+local function BandTop(db)
+	local size = db.lights == "crown" and db.lightsCrownSize or db.lightsFrameSize
+	return UIParent:GetHeight() / 2 - ns.MegaHeight() - size / 2
+end
+local function MoveLights(x, y)
+	local db = ShiftwheelDB
+	if db.lights == "halo" then
+		db.lightsHaloX, db.lightsHaloY = Clamp(x, -800, 800), Clamp(y, -500, 500)
+	else
+		db.lightsGap = Clamp(BandTop(db) - y, 0, 400)
+	end
+	ns.ApplyLights()
+	ns.RefreshLights(true)
+end
+local lightsMover = CreateMover(box, L.TAB_LIGHTS, function(delta) RESIZE[ShiftwheelDB.lights](delta) end, function(x, y)
+	MoveLights(x, y)
+	ns.PlaceMovers()
+	ns.RefreshOptions()
+end, MoveLights)
+lightsMover:SetAllPoints()
 
 -- The wheel's mover covers only the half that is visible.
 local HALF = {
@@ -70,12 +117,17 @@ function ns.PlaceMovers()
 	wheelMover:ClearAllPoints()
 	wheelMover:SetPoint(point, ns.wheel, relative)
 	wheelMover:SetSize(RADIUS * w, RADIUS * h)
+	local db = ShiftwheelDB
+	local halo = db.lights == "halo"
+	ns.Place(box, 1, "CENTER", halo and db.lightsHaloX or 0, halo and db.lightsHaloY or BandTop(db) - db.lightsGap)
+	lightsMover:SetShown(ns.moving and db.lights ~= "off" or false)
 end
 
 function ns.SetMoving(on)
 	ns.moving = on
-	ns.PlaceMovers()
 	for _, mover in ipairs(movers) do mover:SetShown(on) end
+	ns.PlaceMovers()
+	ns.RefreshLights(true)
 	ns.RefreshOptions()
 end
 

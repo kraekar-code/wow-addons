@@ -8,6 +8,7 @@ local L, BARS = ns.L, ns.BARS
 local WIDTH, HEIGHT, PAD, COLUMN = 700, 690, 20, 320
 local GOLD = { 0.79, 0.73, 0.55 }
 local window
+local pages, shownPage = {}, 1
 local refreshers = {}
 
 local function Fill(parent, layer, r, g, b, a)
@@ -247,7 +248,23 @@ local function Build()
 	local close = Button(window, L.CLOSE, 64, 24, function() window:Hide() end)
 	close:SetPoint("TOPRIGHT", -PAD, -14)
 
-	local left = { parent = window, x = PAD, y = -44 }
+	for i, name in ipairs({ L.TAB_MAIN, L.TAB_LIGHTS }) do
+		local page = CreateFrame("Frame", nil, window)
+		page:SetAllPoints()
+		pages[i] = page
+		local tab = Button(window, name, 130, 24, function()
+			shownPage = i
+			ns.RefreshOptions()
+		end)
+		tab:SetPoint("TOPLEFT", 180 + (i - 1) * 136, -14)
+		refreshers[#refreshers + 1] = function()
+			page:SetShown(shownPage == i)
+			tab.Light(shownPage == i)
+		end
+	end
+	ns.BuildLightsPage(pages[2], PAD, WIDTH - PAD - COLUMN)
+
+	local left = { parent = pages[1], x = PAD, y = -44 }
 	Header(left, L.WHEEL)
 	Check(left, "wheelShown")
 	Choice(left, "dock", { "left", "right", "top", "bottom", "float" })
@@ -283,7 +300,7 @@ local function Build()
 		actions[2].button.label:SetText(L.RESET_ALL)
 	end
 
-	local right = { parent = window, x = WIDTH - PAD - COLUMN, y = -44 }
+	local right = { parent = pages[1], x = WIDTH - PAD - COLUMN, y = -44 }
 	Header(right, L.BARS, true)
 	Specs(right)
 	Check(right, "perSpec")
@@ -300,6 +317,10 @@ local function Build()
 	Slider(right, "activeHeight", 4, 40, 1, "%.0f", 1)
 	Slider(right, "spacing", 0, 30, 1, "%.0f", 1)
 end
+
+-- For LightsPage.lua.
+ns.ui = { COLUMN = COLUMN, GOLD = GOLD, refreshers = refreshers, Fill = Fill, Text = Text, Tooltip = Tooltip, Button = Button,
+	Row = Row, Header = Header, Check = Check, CheckButton = CheckButton, Choice = Choice, Slider = Slider, Buttons = Buttons }
 
 function ns.RefreshOptions()
 	if not window or not window:IsShown() then return end

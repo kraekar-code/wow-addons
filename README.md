@@ -8,9 +8,18 @@ A half-wheel rolls to your current druid form, sharp and lit, while the other fo
 
 **Install:** copy the `Shiftwheel` folder into `World of Warcraft/_retail_/Interface/AddOns/`, then restart the game.
 
-**Move things:** open the game's Edit Mode, or type `/shiftwheel move`. The wheel and the bars move separately. Drop the wheel near a screen edge to stick it there, or elsewhere to let it float with a torn edge. Scroll over a blue box to resize it.
+**Move things:** open the game's Edit Mode, or type `/shiftwheel move`. The wheel, the bars and the burst lights move separately: the Halo goes anywhere, while Frame and Crown stay on the edges and only their top band goes up or down. Drop the wheel near a screen edge to stick it there, or elsewhere to let it float with a torn edge. Scroll over a blue box to resize it.
 
 **Mega bar:** the resource of your current form can also run across the whole top of the screen: energy, rage, astral power or mana. Choose Band (fills from the left), Center (grows from the middle), Light (a thin bar with a glow below) or Off in the options, with its height, amount, combo points and a pulse when it is full in combat. It is the same in every specialization.
+
+**Burst lights (Balance):** your burst cooldowns as light around the middle of the screen, so you read them without looking away from the fight. Force of Nature is on the left, Incarnation or Celestial Alignment in the middle, Eclipse on the right.
+
+- **Dark, filling up:** the spell is coming back.
+- **Full color:** ready. A flash and a wave of light mark the moment it comes back. A spell with two charges has two halves.
+- **White, emptying:** the spell is running.
+- **All ready:** the lights breathe, and with Halo a white line closes the ring.
+
+There are three layouts: Halo (a ring around your character), Frame (the edges of the screen) and Crown (one band across the top). The "Burst lights" tab of the options has their size, thickness and position, the opacity, the glow, five palettes or your own colors, and an on/off switch for each spell and each effect. Choose Off to remove them. `/shiftwheel halo`, `frame` and `crown` pick a layout, and `/shiftwheel status` prints what the add-on can read. In combat the game hides cooldown times and charges from add-ons, but not whether a cooldown is running, so the hidden times are handed to the game without being read. A running spell is counted from your cast with its base length: buffs that end early, or that most talents make longer, are not seen.
 
 **Options:** click the minimap button or type `/shiftwheel`, in combat too. The window belongs to the add-on, because the game does not let add-ons open its own options panel in combat. Right-click the button to move things. You can choose the wheel position, the bar style (gloss, flat or neon), how dark the inactive bars are, which bars show, their order, width, thickness and spacing, and how amounts show (numbers, percent, both or hidden). `lock`, `left`, `right`, `top`, `bottom`, `float` and `reset` also work as commands.
 
@@ -20,4 +29,4 @@ A half-wheel rolls to your current druid form, sharp and lit, while the other fo
 
 **Tests:** `lua5.1 tests/run.lua` from the root runs the add-on against a fake WoW API. It does not replace a check in the game.
 
-**Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow).
+**Art:** the pictures in `art/` were generated with GPT Image 2.6 through Higgsfield. `python3 tools/bake.py art Shiftwheel/Media` turns them into the game textures (needs NumPy and Pillow). `python3 tools/bake_lights.py Shiftwheel` draws those of the burst lights.
