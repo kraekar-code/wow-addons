@@ -1,7 +1,7 @@
 name: Release
 
 # Pull request: tests and packages every add-on.
-# Merge into main that changes a version: also prepares a draft release with the zip.
+# Merge into main: for each version that has no release yet, also prepares a draft release with the zip.
 # Draft published by hand: sends that version to CurseForge and Wago Addons.
 on:
   pull_request:
@@ -25,7 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
@@ -55,14 +54,13 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          version() { sed -n 's/^## Version: *\([^[:space:]]*\).*/\1/p'; }
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
           for toc in */*.toc; do
             addon=$(dirname "$toc")
-            new=$(version < "$toc")
-            old=$(git show "$BEFORE:$toc" 2>/dev/null | version || true)
-            if [ "$new" = "$old" ]; then echo "$addon: still $new"; continue; fi
+            new=$(sed -n 's/^## Version: *\([^[:space:]]*\).*/\1/p' "$toc")
+            if grep -qxF "$addon-$new" <<< "$releases"; then echo "$addon $new already has a release"; continue; fi
             pre=(); case "$new" in *alpha*|*beta*) pre=(--prerelease) ;; esac
             gh release create "$addon-$new" "out/$addon-$new.zip" --draft "${pre[@]}" \
               --target "$GITHUB_SHA" --title "$addon $new" --notes-file "out/$addon-$new.md"

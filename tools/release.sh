@@ -34,5 +34,7 @@ git -C "$stage" tag "$version"
 
 mkdir -p "$out"
 cp "$notes" "$out/$addon-$version.md"
-bash "$PACKAGER" -t "$stage" -r "$out" "$@"
+# On GitHub, the packager refuses to build a tagged commit pushed to a branch,
+# and ours always has a tag. It behaves the same without this variable.
+env -u GITHUB_ACTIONS bash "$PACKAGER" -t "$stage" -r "$out" "$@"
 [ -s "$out/$addon-$version.zip" ] || { echo "$addon-$version.zip was not built" >&2; exit 1; }
