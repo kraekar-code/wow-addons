@@ -42,6 +42,15 @@ jobs:
           for toc in */*.toc; do
             tools/release.sh "$(dirname "$toc")" out -d
           done
+      - name: Check the upload keys
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN != '' }}
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN != '' }}
+        run: |
+          for key in CF_API_TOKEN WAGO_API_TOKEN; do
+            if [ "${!key}" = true ]; then echo "::notice::$key is set"
+            else echo "::warning::The repository secret $key is missing"; fi
+          done
       - name: Prepare a draft release for each new version
         if: github.event_name == 'push'
         env:
